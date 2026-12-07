@@ -1,4 +1,4 @@
-<!-- fix-3 -->
+<!-- fix-4 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -121,6 +121,40 @@
     font-size:0.82rem;
   }
   #lockBtn:hover{ color:var(--text); border-color:var(--brass); }
+  .topActions{ display:flex; gap:8px; }
+  #changePassBtn{
+    background:none;
+    border:1px solid var(--line);
+    color:var(--text-muted);
+    border-radius:var(--radius);
+    padding:6px 12px;
+    font-size:0.82rem;
+  }
+  #changePassBtn:hover{ color:var(--text); border-color:var(--brass); }
+
+  /* ---- Hoofdwachtwoord wijzigen (fix-4) ---- */
+  #passOverlay{
+    display:none;
+    position:fixed; inset:0;
+    background:rgba(8,10,14,0.72);
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    z-index:12;
+  }
+  #passCard{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:28px;
+    max-width:420px;
+    width:100%;
+  }
+  #passCard h2{ font-size:1.15rem; margin:0 0 10px; }
+  #passCard .hint{ color:var(--text-muted); font-size:0.82rem; margin:0 0 18px; }
+  #passCard input{ width:100%; }
+  #passError{ color:var(--rust); font-size:0.85rem; min-height:1.2em; margin-top:6px; }
+  #passProgress{ color:var(--text-muted); font-size:0.82rem; min-height:1.2em; }
 
   nav.tabs{
     display:flex;
@@ -445,7 +479,10 @@
 <div id="app">
   <header class="topbar">
     <h1>Mijn Zaken</h1>
-    <button id="lockBtn">Vergrendelen</button>
+    <div class="topActions">
+      <button id="changePassBtn">Hoofdwachtwoord wijzigen</button>
+      <button id="lockBtn">Vergrendelen</button>
+    </div>
   </header>
 
   <nav class="tabs">
@@ -498,6 +535,32 @@
           <button class="btn-save" id="bulkImportBtn">Importeren</button>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ HOOFDWACHTWOORD WIJZIGEN (fix-4) ============ -->
+<div id="passOverlay">
+  <div id="passCard">
+    <h2>Hoofdwachtwoord wijzigen</h2>
+    <p class="hint">Alle gegevens worden opnieuw versleuteld met het nieuwe wachtwoord. Daarna werkt het oude wachtwoord niet meer. Onthoud het nieuwe goed: vergeten = gegevens kwijt.</p>
+    <div class="field">
+      <label>Huidig hoofdwachtwoord</label>
+      <input type="password" id="passOld" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>Nieuw hoofdwachtwoord (minimaal 10 tekens)</label>
+      <input type="password" id="passNew1" autocomplete="new-password">
+    </div>
+    <div class="field">
+      <label>Nieuw hoofdwachtwoord herhalen</label>
+      <input type="password" id="passNew2" autocomplete="new-password">
+    </div>
+    <div id="passError"></div>
+    <div id="passProgress"></div>
+    <div class="formActions">
+      <button class="btn-ghost" id="passCancelBtn">Annuleren</button>
+      <button class="btn-save" id="passSaveBtn">Wijzigen</button>
     </div>
   </div>
 </div>
@@ -624,16 +687,16 @@ async function deriveKey(passphrase, saltB64){
   );
 }
 
-async function encryptObj(obj){
+async function encryptObj(obj, key = cryptoKey){
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = new TextEncoder().encode(JSON.stringify(obj));
-  const cipher = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, cryptoKey, data);
+  const cipher = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key, data);
   return { iv: b64enc(iv), ct: b64enc(cipher) };
 }
 
-async function decryptObj(iv, ct){
+async function decryptObj(iv, ct, key = cryptoKey){
   const plain = await crypto.subtle.decrypt(
-    { name:'AES-GCM', iv: b64dec(iv) }, cryptoKey, b64dec(ct)
+    { name:'AES-GCM', iv: b64dec(iv) }, key, b64dec(ct)
   );
   return JSON.parse(new TextDecoder().decode(plain));
 }
@@ -746,6 +809,112 @@ document.getElementById('lockBtn').addEventListener('click', () => {
   document.getElementById('app').style.display = 'none';
   auth.signOut(); // onAuthStateChanged toont daarna het inlogscherm
 });
+
+/* ---------- Hoofdwachtwoord wijzigen (fix-4) ----------
+   1. Controleer het huidige wachtwoord tegen de check-waarde.
+   2. Ontsleutel ALLE items met de oude sleutel (stopt bij één fout,
+      zodat er nooit iets half wordt omgezet).
+   3. Nieuwe salt + nieuwe sleutel, alles opnieuw versleutelen.
+   4. Schrijf items + nieuwe salt/check in één atomaire Firestore-batch:
+      óf alles lukt, óf er verandert niets.
+   ---------------------------------------------------------- */
+
+const passOverlay = document.getElementById('passOverlay');
+
+function openPassDialog(){
+  ['passOld','passNew1','passNew2'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('passError').textContent = '';
+  document.getElementById('passProgress').textContent = '';
+  document.getElementById('passSaveBtn').disabled = false;
+  passOverlay.style.display = 'flex';
+  document.getElementById('passOld').focus();
+}
+function closePassDialog(){ passOverlay.style.display = 'none'; }
+
+document.getElementById('changePassBtn').addEventListener('click', openPassDialog);
+document.getElementById('passCancelBtn').addEventListener('click', closePassDialog);
+document.getElementById('passSaveBtn').addEventListener('click', changeMasterPassword);
+document.getElementById('passNew2').addEventListener('keydown', e => {
+  if (e.key === 'Enter') changeMasterPassword();
+});
+
+async function changeMasterPassword(){
+  const errEl = document.getElementById('passError');
+  const progEl = document.getElementById('passProgress');
+  const saveBtn = document.getElementById('passSaveBtn');
+  errEl.textContent = '';
+  progEl.textContent = '';
+
+  const oldPass = document.getElementById('passOld').value;
+  const new1 = document.getElementById('passNew1').value;
+  const new2 = document.getElementById('passNew2').value;
+
+  if (!oldPass || !new1 || !new2){ errEl.textContent = 'Vul alle drie de velden in.'; return; }
+  if (new1.length < 10){ errEl.textContent = 'Het nieuwe wachtwoord moet minimaal 10 tekens zijn.'; return; }
+  if (new1 !== new2){ errEl.textContent = 'De nieuwe wachtwoorden zijn niet gelijk.'; return; }
+  if (new1 === oldPass){ errEl.textContent = 'Het nieuwe wachtwoord is gelijk aan het huidige.'; return; }
+
+  saveBtn.disabled = true;
+  try{
+    // 1. Huidig wachtwoord controleren
+    progEl.textContent = 'Huidig wachtwoord controleren...';
+    const meta = (await META_DOC.get()).data();
+    const oldKey = await deriveKey(oldPass, meta.salt);
+    try{
+      const check = await decryptObj(meta.check.iv, meta.check.ct, oldKey);
+      if (check.ok !== true) throw new Error('bad');
+    }catch(e){
+      errEl.textContent = 'Het huidige wachtwoord klopt niet.';
+      progEl.textContent = '';
+      saveBtn.disabled = false;
+      return;
+    }
+
+    // 2. Alles ontsleutelen met de oude sleutel
+    progEl.textContent = 'Gegevens ontsleutelen...';
+    const snap = await ENTRIES.get();
+    if (snap.size + 1 > 500){
+      throw new Error('Te veel items (' + snap.size + ') voor één atomaire wijziging.');
+    }
+    const plain = [];
+    for (const doc of snap.docs){
+      const d = doc.data();
+      let fields;
+      try{
+        fields = await decryptObj(d.iv, d.ct, oldKey);
+      }catch(e){
+        throw new Error('Item ' + doc.id + ' kon niet ontsleuteld worden; er is niets gewijzigd.');
+      }
+      plain.push({ ref: doc.ref, fields });
+    }
+
+    // 3. Nieuwe salt + sleutel, opnieuw versleutelen
+    progEl.textContent = 'Opnieuw versleutelen (' + plain.length + ' items)...';
+    const newSaltB64 = b64enc(crypto.getRandomValues(new Uint8Array(16)));
+    const newKey = await deriveKey(new1, newSaltB64);
+    const batch = db.batch();
+    for (const p of plain){
+      const { iv, ct } = await encryptObj(p.fields, newKey);
+      batch.update(p.ref, { iv, ct, rekeyedAt: Date.now() });
+    }
+    const newCheck = await encryptObj({ ok:true }, newKey);
+    batch.set(META_DOC, { salt: newSaltB64, check: newCheck, passwordChangedAt: Date.now() }, { merge:true });
+
+    // 4. Atomair wegschrijven
+    progEl.textContent = 'Opslaan...';
+    await batch.commit();
+
+    cryptoKey = newKey;
+    await loadEntries();
+    closePassDialog();
+    setStatus('Hoofdwachtwoord gewijzigd. Gebruik voortaan het nieuwe wachtwoord.');
+  }catch(e){
+    console.error(e);
+    errEl.textContent = 'Wijzigen mislukt: ' + (e.message || e) + ' Je oude wachtwoord blijft geldig.';
+    progEl.textContent = '';
+    saveBtn.disabled = false;
+  }
+}
 
 /* ---------- Tabs ---------- */
 
