@@ -1,4 +1,4 @@
-<!-- fix-6 -->
+<!-- fix-7 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -1682,7 +1682,8 @@ function detectSep(line){
 
 // Haal tegenpartij, IBAN en omschrijving uit een ABN AMRO-omschrijving.
 function parseAbnDesc(raw){
-  const desc = String(raw || '').replace(/\s+/g, ' ').trim();
+  const rawStr = String(raw || '');
+  const desc = rawStr.replace(/\s+/g, ' ').trim();
   let m;
   if (/^\/TRTP\//.test(desc)){
     const keys = 'TRTP|CSID|NAME|MARF|REMI|IBAN|BIC|EREF|ORDP|BENM|ID|ADDR';
@@ -1695,16 +1696,18 @@ function parseAbnDesc(raw){
   if (/(Naam|IBAN):/.test(desc)){
     const stop = '(?=\\s+(?:Omschrijving|Kenmerk|Machtiging|Incassant|IBAN|BIC|Naam|Voor|Betalingskenm\\.?):|$)';
     const get = k => { const r = desc.match(new RegExp(`${k}:\\s*(.*?)${stop}`)); return r ? r[1].trim() : ''; };
-    return { name: get('Naam'), iban: normIban(get('IBAN')), desc: get('Omschrijving') || get('Kenmerk') || desc };
+    const kenmerk = get('Kenmerk').replace(/^NOTPROVIDED$/i, '');
+    return { name: get('Naam'), iban: normIban(get('IBAN')), desc: get('Omschrijving') || kenmerk || desc };
   }
   if ((m = desc.match(/^(BEA|GEA|eCom|ECOM)\b/i))){
     if (/^GEA/i.test(desc)) return { name: 'Geldopname', iban: '', desc };
     let r = desc.replace(/^(BEA|GEA|eCom|ECOM),?\s*(Betaalpas|Apple Pay|Google Pay|Garmin Pay|Fitbit Pay)?\s*/i, '');
     r = r.replace(/NR:\s*\S+,?/i, '').replace(/\d{2}\.\d{2}\.\d{2}\/\d{2}[.:]\d{2}/, '').trim();
-    const name = (r.split(/,PAS\d*/i)[0] || r).replace(/\s+\d{3,}$/, '').trim();
+    const name = (r.split(/,PAS\d*/i)[0] || r).replace(/(\s+\d+)+$/, '').trim();
     return { name: name || r, iban: '', desc };
   }
-  return { name: desc.slice(0, 50), iban: '', desc };
+  const first = rawStr.trim().split(/\s{2,}|\n/)[0].trim();
+  return { name: (first || desc).slice(0, 50), iban: '', desc };
 }
 
 function parseAbnTab(text){
@@ -1748,7 +1751,7 @@ function guessCsvMap(headers){
   const find = (...res) => h.findIndex(x => res.some(r => r.test(x)));
   return {
     date: find(/^datum$/, /^date$/, /transactiedatum/, /^transactiondate$/, /boekdatum/, /^transaction date/),
-    amount: find(/^bedrag/, /^amount/),
+    amount: find(/^bedrag/, /^amount/, /^transactiebedrag$/),
     afbij: find(/^af bij$/, /^debit\/credit$/, /^af\/bij$/),
     name: find(/^naam/, /^name/, /^tegenpartij$/, /^omschrijving$/, /^description$/),
     counter: find(/^tegenrekening/, /^counterparty$/, /^iban tegenpartij/),
@@ -1767,9 +1770,11 @@ function isAbnXlsHeader(headers){
 
 function parseAbnXls(headers, rows){
   const h = headers.map(x => String(x).toLowerCase().trim());
-  const ix = (...n) => h.findIndex(x => n.includes(x));
-  const iAcc = ix('accountnumber', 'rekeningnummer'), iDate = ix('transactiondate', 'transactiedatum'),
-        iAmt = ix('amount', 'bedrag'), iDesc = ix('description', 'omschrijving');
+  // fix-7: kolomnamen verschillen per export ("Transactiebedrag", "amount", ...)
+  const ix = re => h.findIndex(x => re.test(x));
+  const iAcc = ix(/^(accountnumber|rekeningnummer|rekening)$/), iDate = ix(/^(transactiondate|transactiedatum|datum)$/),
+        iAmt = ix(/^(amount|bedrag|transactiebedrag|mutatiebedrag)$/), iDesc = ix(/^(description|omschrijving)$/);
+  if (iDate < 0 || iAmt < 0) throw new Error('Kolom voor datum of bedrag niet gevonden (kolommen: ' + headers.join(', ') + ').');
   return rows.map(r => ({ fileAcc: normIban(r[iAcc]), date: parseDate(r[iDate]), amount: parseAmount(r[iAmt]), ...parseAbnDesc(r[iDesc]) }));
 }
 
@@ -1962,7 +1967,9 @@ function impResolve(){
 }
 
 async function txId(accId, t, n){
-  const base = `${accId}|${t.date}|${t.amount.toFixed(2)}|${t.name}|${t.desc}|${n}`;
+  // fix-7: id niet afhankelijk van rekening-id (transacties staan al per rekening),
+  // zodat een nieuw aangemaakte rekening bij opnieuw inlezen dubbelen herkent
+  const base = `${t.date}|${t.amount.toFixed(2)}|${t.name}|${t.desc}|${n}`;
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(base));
   return [...new Uint8Array(h)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
 }
