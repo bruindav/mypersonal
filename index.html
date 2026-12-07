@@ -1,4 +1,4 @@
-<!-- fix-9 -->
+<!-- fix-10 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -188,6 +188,17 @@
   .previewBox{ margin-top:16px; }
   .unknownAcc{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:6px 0; font-size:0.86rem; }
   .unknownAcc select{ width:auto; min-width:220px; padding:6px 10px; font-size:0.86rem; }
+
+  /* ---- Categorieën (fix-10) ---- */
+  .finTable select.catSel{ width:auto; max-width:210px; padding:4px 6px; font-size:0.8rem; }
+  .finTable select.catSel.uncat{ border-color:var(--brass); color:var(--brass); }
+  .fixBtn{ background:none; border:1px solid var(--line); color:var(--text-muted); border-radius:10px; padding:1px 8px; font-size:0.74rem; white-space:nowrap; }
+  .fixBtn.on{ border-color:var(--brass); color:var(--brass); }
+  .finTable input[type=text]{ padding:5px 8px; font-size:0.85rem; }
+  .finTable td select{ padding:5px 8px; font-size:0.85rem; }
+  .finCard h3{ font-size:0.98rem; margin:22px 0 8px; }
+  .ruleAdd{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .ruleAdd input, .ruleAdd select{ width:auto; flex:1; min-width:180px; padding:7px 10px; font-size:0.86rem; }
 
   /* ---- Hoofdwachtwoord wijzigen (fix-4) ---- */
   #passOverlay{
@@ -573,14 +584,18 @@
     </div>
 
     <div class="finSection">
-      <div class="finHead"><h2>Transacties</h2></div>
+      <div class="finHead"><h2>Transacties</h2>
+        <div class="btns"><button class="btn-small" id="finCatBtn">Categorieën &amp; regels</button></div>
+      </div>
       <div class="finFilters">
         <select id="finFAcc"></select>
         <select id="finFYear"></select>
         <select id="finFMonth"></select>
+        <select id="finFCat"></select>
         <input type="text" id="finFSearch" placeholder="Zoeken op tegenpartij of omschrijving">
       </div>
       <div class="finTotals" id="finTotals"></div>
+      <label class="checkRow"><input type="checkbox" id="finRemember" checked> Gekozen categorie onthouden voor alle transacties van dezelfde tegenpartij</label>
       <div class="tableWrap"><table class="finTable" id="finTxTable"></table></div>
       <p class="finNote" id="finTxNote"></p>
     </div>
@@ -636,6 +651,33 @@
     <div class="formActions">
       <button class="btn-ghost" id="finAccCancel">Annuleren</button>
       <button class="btn-save" id="finAccSave">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FIN: CATEGORIEËN (fix-10) ============ -->
+<div class="finOverlay" id="finCatOverlay">
+  <div class="finCard">
+    <h2>Categorieën &amp; regels</h2>
+    <p class="hint">Voeg categorieën toe, hernoem of verwijder ze. "Standaard vast" bepaalt of uitgaven/inkomsten in die categorie als vast tellen; terugkerende betalingen (elke maand ongeveer hetzelfde bedrag) worden ook automatisch als vast gezien.</p>
+    <div class="tableWrap" id="finCatList"></div>
+    <div class="ruleAdd">
+      <button class="btn-small" id="finCatAdd">+ Categorie</button>
+      <button class="btn-small" id="finCatDefaults">Ontbrekende standaardcategorieën terugzetten</button>
+    </div>
+    <h3>Eigen regels</h3>
+    <div id="finRuleList"></div>
+    <div class="ruleAdd">
+      <input type="text" id="finRuleText" placeholder="Als tegenpartij of omschrijving bevat… (bv. hoogvliet)">
+      <select id="finRuleCat"></select>
+      <button class="btn-small" id="finRuleAdd">Regel toevoegen</button>
+    </div>
+    <h3>Eigen keuzes vast / variabel</h3>
+    <div id="finFixedList"></div>
+    <div class="finErr" id="finCatErr"></div>
+    <div class="formActions">
+      <button class="btn-ghost" id="finCatCancel">Annuleren</button>
+      <button class="btn-save" id="finCatSave">Opslaan</button>
     </div>
   </div>
 </div>
@@ -1331,7 +1373,7 @@ const FIN_BANKS = { abn:'ABN AMRO', ing:'ING', ics:'ABN AMRO Creditcard (ICS)', 
 const FIN_TYPES = { betaal:'Betaalrekening', spaar:'Spaarrekening', creditcard:'Creditcard' };
 const MONTHS = ['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
 
-const eur = n => n.toLocaleString('nl-NL', { style:'currency', currency:'EUR' });
+const eur = n => (n || 0).toLocaleString('nl-NL', { style:'currency', currency:'EUR' });
 const normIban = s => String(s || '').replace(/\s+/g, '').toUpperCase();
 
 /* ---------- Laden ---------- */
@@ -1358,6 +1400,7 @@ async function finLoad(){
         for (const t of obj.txs) m.set(t.id, t);
       }catch(e){ console.warn('Kon transacties niet ontsleutelen', d.id, e); }
     }
+    await finLoadSettings(); // fix-10
     finLoaded = true;
     setStatus('');
   }catch(e){
@@ -1402,6 +1445,7 @@ function renderFin(){
   if (!finLoaded){ finLoad(); return; }
   renderFinAccounts();
   renderFinFilters();
+  renderCatFilter(); // fix-10
   renderFinTx();
 }
 
@@ -1455,58 +1499,9 @@ function renderFinFilters(){
   monSel.value = keep.mon || '';
 }
 
-['finFAcc', 'finFYear', 'finFMonth'].forEach(id =>
+['finFAcc', 'finFYear', 'finFMonth', 'finFCat'].forEach(id =>
   document.getElementById(id).addEventListener('change', renderFinTx));
 document.getElementById('finFSearch').addEventListener('input', renderFinTx);
-
-function renderFinTx(){
-  const acc = document.getElementById('finFAcc').value;
-  const year = document.getElementById('finFYear').value;
-  const mon = document.getElementById('finFMonth').value;
-  const q = document.getElementById('finFSearch').value.trim().toLowerCase();
-
-  let txs = allTx().filter(t =>
-    (!acc || t.accId === acc) &&
-    (!year || t.date.startsWith(year)) &&
-    (!mon || t.date.slice(5, 7) === mon) &&
-    (!q || (t.name + ' ' + t.desc).toLowerCase().includes(q))
-  );
-  txs.sort((a, b) => b.date.localeCompare(a.date) || a.amount - b.amount);
-
-  let bij = 0, af = 0, own = 0;
-  for (const t of txs){
-    t._own = isOwnTransfer(t);
-    if (t._own){ own++; continue; }
-    if (t.amount > 0) bij += t.amount; else af += t.amount;
-  }
-  document.getElementById('finTotals').innerHTML = `
-    <div class="finTotal"><div class="lbl">Bijschrijvingen</div><div class="val amt-pos">${eur(bij)}</div></div>
-    <div class="finTotal"><div class="lbl">Afschrijvingen</div><div class="val">${eur(Math.abs(af))}</div></div>
-    <div class="finTotal"><div class="lbl">Saldo</div><div class="val">${eur(bij + af)}</div></div>
-    <div class="finTotal"><div class="lbl">Transacties</div><div class="val">${txs.length}</div></div>`;
-
-  const LIMIT = 500;
-  const shown = txs.slice(0, LIMIT);
-  const multiAcc = !acc && finAccounts.length > 1;
-  document.getElementById('finTxTable').innerHTML = txs.length === 0
-    ? '<tbody><tr><td style="padding:24px; text-align:center; color:var(--text-muted);">Geen transacties voor deze selectie.</td></tr></tbody>'
-    : `<thead><tr><th>Datum</th>${multiAcc ? '<th>Rekening</th>' : ''}<th>Tegenpartij</th><th>Omschrijving</th><th class="num">Bedrag</th><th title="Eigen overboeking: telt niet mee als inkomsten of uitgaven">Eigen</th></tr></thead>
-       <tbody>${shown.map(t => `<tr>
-         <td class="nowrap">${fmtDate(t.date)}</td>
-         ${multiAcc ? `<td class="nowrap">${escapeHtml(accById(t.accId).naam)}</td>` : ''}
-         <td>${escapeHtml(t.name || '')}${t._own ? '<span class="tag">eigen overboeking</span>' : ''}</td>
-         <td class="desc">${escapeHtml(t.desc || '')}</td>
-         <td class="num ${t.amount > 0 ? 'amt-pos' : 'amt-neg'}">${eur(t.amount)}</td>
-         <td style="text-align:center;"><input type="checkbox" data-own="${t.accId}|${t.id}" ${t._own ? 'checked' : ''} title="Eigen overboeking"></td>
-       </tr>`).join('')}</tbody>`;
-  document.querySelectorAll('#finTxTable [data-own]').forEach(cb =>
-    cb.addEventListener('change', () => setOwn(cb.dataset.own, cb.checked)));
-
-  const notes = [];
-  if (own) notes.push(`${own} eigen overboeking(en) tellen niet mee in de totalen.`);
-  if (txs.length > LIMIT) notes.push(`Eerste ${LIMIT} van ${txs.length} getoond; verfijn de selectie om meer te zien.`);
-  document.getElementById('finTxNote').textContent = notes.join(' ');
-}
 
 // fix-9: eigen overboeking handmatig aan/uit zetten en de maand opnieuw versleuteld opslaan
 async function saveMonth(accId, month){
@@ -2212,6 +2207,376 @@ document.getElementById('finImpGo').addEventListener('click', async () => {
     errEl.textContent = 'Importeren mislukt: ' + (e.message || e) + ' Je kunt het bestand opnieuw inlezen; wat al is opgeslagen wordt dan overgeslagen.';
     btn.disabled = false;
   }
+});
+
+/* =========================================================
+   CATEGORIEËN + VAST/VARIABEL (fix-10)
+   Instellingen (categorieën, eigen regels, vast/variabel-keuzes)
+   staan versleuteld in fin_meta/settings.
+   ========================================================= */
+
+const FIN_SETTINGS = db.collection('fin_meta').doc('settings');
+
+const DEFAULT_CATS = [
+  // soort: uit = uitgave, in = inkomst, neutraal = telt niet als inkomsten/uitgaven
+  { id:'wonen',        naam:'Wonen (hypotheek/huur)',          soort:'uit', vast:true },
+  { id:'energie',      naam:'Energie & water',                 soort:'uit', vast:true },
+  { id:'gemeente',     naam:'Gemeentelijke lasten',            soort:'uit', vast:true },
+  { id:'verzekering',  naam:'Verzekeringen',                   soort:'uit', vast:true },
+  { id:'abonnement',   naam:'Abonnementen & telecom',          soort:'uit', vast:true },
+  { id:'bankkosten',   naam:'Bankkosten',                      soort:'uit', vast:true },
+  { id:'boodschappen', naam:'Boodschappen',                    soort:'uit', vast:false },
+  { id:'vervoer',      naam:'Vervoer & auto',                  soort:'uit', vast:false },
+  { id:'zorg',         naam:'Zorg',                            soort:'uit', vast:false },
+  { id:'belasting',    naam:'Belastingen',                     soort:'uit', vast:false },
+  { id:'horeca',       naam:'Horeca',                          soort:'uit', vast:false },
+  { id:'vrijetijd',    naam:'Vrije tijd & vakantie',           soort:'uit', vast:false },
+  { id:'kleding',      naam:'Kleding & persoonlijk',           soort:'uit', vast:false },
+  { id:'huistuin',     naam:'Huis & tuin',                     soort:'uit', vast:false },
+  { id:'giften',       naam:'Giften',                          soort:'uit', vast:false },
+  { id:'contant',      naam:'Geldopname',                      soort:'uit', vast:false },
+  { id:'overig_uit',   naam:'Overige uitgaven',                soort:'uit', vast:false },
+  { id:'salaris',      naam:'Salaris',                         soort:'in',  vast:true },
+  { id:'uitkering',    naam:'Uitkering / pensioen',            soort:'in',  vast:true },
+  { id:'teruggave',    naam:'Belastingteruggave & toeslagen',  soort:'in',  vast:false },
+  { id:'rente',        naam:'Rente',                           soort:'in',  vast:false },
+  { id:'overig_in',    naam:'Overige inkomsten',               soort:'in',  vast:false },
+  { id:'sparen',       naam:'Sparen & beleggen',               soort:'neutraal', vast:false }
+];
+
+// Standaardregels: [categorie, patroon, richting ('in'|'uit'|undefined)]
+const DEFAULT_RULES = [
+  ['belasting',    /belastingdienst/, 'uit'],
+  ['teruggave',    /belastingdienst|toeslag/, 'in'],
+  ['salaris',      /salaris|\bloon\b|vakantiegeld|eindejaarsuitkering/, 'in'],
+  ['uitkering',    /\bsvb\b|\baow\b|\buwv\b|pensioenfonds|\babp\b|pfzw|\bpmt\b|\bpme\b/, 'in'],
+  ['rente',        /\brente\b/, 'in'],
+  ['wonen',        /hypotheek|huur\b|woningcorporatie|woonstichting|\bvve\b|vereniging van eigenaren/],
+  ['energie',      /greenchoice|eneco|vattenfall|essent|easyenergy|energiedirect|budget energie|vandebron|frank energie|tibber|vitens|evides|oasen|dunea|\bpwn\b|brabant water|waterbedrijf|stedin|liander|enexis/],
+  ['gemeente',     /gemeente|belastingsamenwerking|\bbghu\b|waterschap|hoogheemraadschap|cocensus|\bsvhw\b|\bbsgw\b|\bgbt\b/],
+  ['verzekering',  /verzeker|centraal beheer|interpolis|nationale.nederlanden|achmea|a\.s\.r|\basr\b|\bohra\b|\bfbto\b|univ[eé]|allianz|zilveren kruis|\bcz\b|\bvgz\b|menzis|\bdsw\b|ditzo|zorg en zekerheid|inshared/],
+  ['abonnement',   /\bkpn\b|ziggo|odido|t-mobile|vodafone|tele2|simyo|youfone|lebara|netflix|spotify|disney|videoland|\bhbo\b|viaplay|apple\.com|google|youtube|anthropic|openai|microsoft|adobe|dropbox|\bnrc\b|volkskrant|telegraaf|dpg media|mediahuis|\bnpo\b|ster\b/],
+  ['bankkosten',   /abn amro bank n\.?v|basispakket|ing bank n\.?v|kosten betaalrekening|rabobank.*kosten/],
+  ['boodschappen', /albert heijn|\bah\b|ah to go|jumbo|\blidl\b|\baldi\b|\bplus\b|hoogvliet|\bdirk\b|vomar|\bcoop\b|\bspar\b|ekoplaza|picnic|crisp|\bdeen\b|poiesz|bakker|slager|kaas|groente|markt/],
+  ['vervoer',      /ns groep|ns reizigers|\bns\b|ov-chipkaart|translink|\bgvb\b|\bret\b|\bhtm\b|arriva|connexxion|qbuzz|keolis|\bshell\b|\bbp\b|\besso\b|tango|tinq|texaco|totalenergies|\bq8\b|\bgulf\b|\banwb\b|parkeer|q-park|parkmobile|yellowbrick|\brdw\b|kwik.?fit|garage|autoservice|shuttel|swapfiets|\bolaf\b/],
+  ['zorg',         /apotheek|huisarts|tandarts|fysio|ziekenhuis|optiek|hans anders|pearle|specsavers|mondzorg|dierenarts/],
+  ['horeca',       /restaurant|\bcaf[eé]|eetcafe|brasserie|mcdonald|burger king|\bkfc\b|starbucks|domino|thuisbezorgd|uber.?eats|deliveroo|new york pizza|lunchroom|bistro|pannenkoek|bagels|lunch|grill|sushi|pizzeria/],
+  ['vrijetijd',    /booking\.com|airbnb|transavia|\bklm\b|easyjet|ryanair|corendon|\btui\b|sunweb|hotel|bioscoop|path[eé]|\bvue\b|kinepolis|museum|efteling|steam|playstation|zwembad|sportschool|basic.?fit|sportcity|anytime fitness|theater|concert|ticketmaster|sbb|deutsche bahn|\bdb\b/],
+  ['kleding',      /h&m|\bzara\b|c&a|primark|zalando|bristol|van haren|kruidvat|\betos\b|douglas|ici paris|kapper|hair|wibra|zeeman|scapino|decathlon/],
+  ['huistuin',     /\bikea\b|gamma|praxis|karwei|hornbach|\baction\b|\bhema\b|blokker|intratuin|tuincentrum|ranzijn|bol\.com|coolblue|mediamarkt|amazon|xenos|leen bakker|kwantum|bloem|tuin|wehkamp/],
+  ['giften',       /\bkwf\b|rode kruis|unicef|\bwwf\b|natuurmonumenten|greenpeace|artsen zonder|amnesty|kerk|goede doel|collecte/],
+  ['contant',      /geldopname|geldautomaat/],
+  ['sparen',       /spaarrekening|sparen|degiro|meesman|brand new day|peaks|\bbux\b|saxo|flatex|beleggen/]
+];
+
+let finSettings = null; // { categories, rules:[{type:'name'|'contains', value, cat}], fixed:{key:bool} }
+
+async function finLoadSettings(){
+  const snap = await FIN_SETTINGS.get();
+  finSettings = null;
+  if (snap.exists){
+    try{ finSettings = await decryptObj(snap.data().iv, snap.data().ct); }catch(e){ console.warn('Instellingen niet te ontsleutelen', e); }
+  }
+  if (!finSettings) finSettings = { categories: DEFAULT_CATS.map(c => ({ ...c })), rules: [], fixed: {} };
+  finSettings.rules = finSettings.rules || [];
+  finSettings.fixed = finSettings.fixed || {};
+}
+
+async function finSaveSettings(){
+  const { iv, ct } = await encryptObj(finSettings);
+  await FIN_SETTINGS.set({ iv, ct, updatedAt: Date.now() });
+}
+
+const catById = id => finSettings.categories.find(c => c.id === id);
+// Sleutel per tegenpartij: kleine letters, zonder cijfers en dubbele spaties
+const cpKey = t => (t.name || t.desc || '').toLowerCase().replace(/\d+/g, '').replace(/[*#.,]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+// Categorie van een transactie: handmatig > eigen regel > standaardregel > geen
+function catOf(t){
+  if (t.cat && catById(t.cat)) return t.cat;
+  const key = cpKey(t);
+  const txt = ((t.name || '') + ' ' + (t.desc || '')).toLowerCase();
+  const dir = t.amount > 0 ? 'in' : 'uit';
+  for (const r of finSettings.rules){
+    if (!catById(r.cat)) continue;
+    if (r.type === 'name' && r.value === key) return r.cat;
+    if (r.type === 'contains' && r.value && txt.includes(r.value.toLowerCase())) return r.cat;
+  }
+  for (const [cat, re, rdir] of DEFAULT_RULES){
+    if (rdir && rdir !== dir) continue;
+    const c = catById(cat);
+    if (!c) continue;
+    // een uitgavecategorie niet voor bijschrijvingen gebruiken (en omgekeerd), behalve neutraal
+    if (!rdir && c.soort !== 'neutraal' && c.soort !== dir) continue;
+    if (re.test(txt)) return cat;
+  }
+  return null;
+}
+
+// Terugkerende tegenpartijen: in minstens 3 maanden, hooguit ~1 per maand, bedrag vrijwel gelijk
+let recurringCache = null;
+function recurringKeys(){
+  if (recurringCache) return recurringCache;
+  const groups = {};
+  for (const t of allTx()){
+    if (isOwnTransfer(t)) continue;
+    const k = cpKey(t) + '|' + (t.amount > 0 ? 'in' : 'uit');
+    (groups[k] = groups[k] || []).push(t);
+  }
+  const set = new Set();
+  for (const [k, list] of Object.entries(groups)){
+    const months = new Set(list.map(t => t.date.slice(0, 7)));
+    if (months.size < 3 || list.length > months.size * 1.5) continue;
+    const amts = list.map(t => Math.abs(t.amount));
+    const mean = amts.reduce((s, a) => s + a, 0) / amts.length;
+    const sd = Math.sqrt(amts.reduce((s, a) => s + (a - mean) ** 2, 0) / amts.length);
+    if (mean > 0 && sd / mean <= 0.15) set.add(k.split('|')[0]);
+  }
+  return (recurringCache = set);
+}
+
+// Vast of variabel: eigen keuze per tegenpartij > terugkerend > standaard van categorie
+function fixedOf(t, cat){
+  const key = cpKey(t);
+  if (key in finSettings.fixed) return finSettings.fixed[key];
+  if (recurringKeys().has(key)) return true;
+  const c = cat && catById(cat);
+  return c ? !!c.vast : false;
+}
+
+function catOptions(selected, dir){
+  const groups = [['uit', 'Uitgaven'], ['in', 'Inkomsten'], ['neutraal', 'Neutraal']];
+  const order = dir === 'in' ? [groups[1], groups[0], groups[2]] : groups;
+  return `<option value="">— Nog te categoriseren —</option>` + order.map(([s, l]) =>
+    `<optgroup label="${l}">${finSettings.categories.filter(c => c.soort === s)
+      .map(c => `<option value="${c.id}" ${c.id === selected ? 'selected' : ''}>${escapeHtml(c.naam)}</option>`).join('')}</optgroup>`).join('');
+}
+
+function renderCatFilter(){
+  if (!finSettings) return;
+  const sel = document.getElementById('finFCat');
+  const keep = sel.value;
+  sel.innerHTML = '<option value="">Alle categorieën</option><option value="__none">Nog te categoriseren</option><option value="__own">Eigen overboekingen</option>' +
+    finSettings.categories.map(c => `<option value="${c.id}">${escapeHtml(c.naam)}</option>`).join('');
+  if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+
+function renderFinTx(){
+  if (!finSettings) return;
+  recurringCache = null;
+  const acc = document.getElementById('finFAcc').value;
+  const year = document.getElementById('finFYear').value;
+  const mon = document.getElementById('finFMonth').value;
+  const catF = document.getElementById('finFCat').value;
+  const q = document.getElementById('finFSearch').value.trim().toLowerCase();
+
+  let txs = allTx().filter(t =>
+    (!acc || t.accId === acc) &&
+    (!year || t.date.startsWith(year)) &&
+    (!mon || t.date.slice(5, 7) === mon) &&
+    (!q || (t.name + ' ' + t.desc).toLowerCase().includes(q))
+  );
+  for (const t of txs){
+    t._own = isOwnTransfer(t);
+    t._cat = t._own ? null : catOf(t);
+    t._fixed = t._own ? null : fixedOf(t, t._cat);
+  }
+  txs = txs.filter(t => !catF ||
+    (catF === '__own' ? t._own : catF === '__none' ? (!t._own && !t._cat) : t._cat === catF));
+  txs.sort((a, b) => b.date.localeCompare(a.date) || a.amount - b.amount);
+
+  // Totalen: soort volgt de categorie; zonder categorie telt het teken
+  const tot = { inV:0, inVar:0, uitV:0, uitVar:0, neutraal:0 };
+  let own = 0, none = 0;
+  for (const t of txs){
+    if (t._own){ own++; continue; }
+    const c = t._cat && catById(t._cat);
+    if (!t._cat) none++;
+    if (c && c.soort === 'neutraal'){ tot.neutraal += t.amount; continue; }
+    const soort = c ? c.soort : (t.amount > 0 ? 'in' : 'uit');
+    // bedrag met teken: terugbetaling in een uitgavecategorie verlaagt de uitgaven
+    const v = soort === 'in' ? t.amount : -t.amount;
+    tot[(soort === 'in' ? 'in' : 'uit') + (t._fixed ? 'V' : 'Var')] += v;
+  }
+  const inT = tot.inV + tot.inVar, uitT = tot.uitV + tot.uitVar;
+  document.getElementById('finTotals').innerHTML = `
+    <div class="finTotal"><div class="lbl">Inkomsten (vast / variabel)</div><div class="val amt-pos">${eur(inT)}</div><div class="lbl">${eur(tot.inV)} / ${eur(tot.inVar)}</div></div>
+    <div class="finTotal"><div class="lbl">Uitgaven (vast / variabel)</div><div class="val">${eur(uitT)}</div><div class="lbl">${eur(tot.uitV)} / ${eur(tot.uitVar)}</div></div>
+    <div class="finTotal"><div class="lbl">Resultaat</div><div class="val">${eur(inT - uitT)}</div></div>
+    <div class="finTotal"><div class="lbl">Sparen & beleggen (netto)</div><div class="val">${eur(-tot.neutraal)}</div></div>
+    <div class="finTotal"><div class="lbl">Nog te categoriseren</div><div class="val">${none}</div></div>`;
+
+  const LIMIT = 500;
+  const shown = txs.slice(0, LIMIT);
+  const multiAcc = !acc && finAccounts.length > 1;
+  document.getElementById('finTxTable').innerHTML = txs.length === 0
+    ? '<tbody><tr><td style="padding:24px; text-align:center; color:var(--text-muted);">Geen transacties voor deze selectie.</td></tr></tbody>'
+    : `<thead><tr><th>Datum</th>${multiAcc ? '<th>Rekening</th>' : ''}<th>Tegenpartij</th><th>Omschrijving</th><th>Categorie</th><th title="Vast of variabel (klik om te wisselen voor deze tegenpartij)">Vast</th><th class="num">Bedrag</th><th title="Eigen overboeking: telt niet mee als inkomsten of uitgaven">Eigen</th></tr></thead>
+       <tbody>${shown.map(t => {
+         const k = `${t.accId}|${t.id}`;
+         return `<tr>
+         <td class="nowrap">${fmtDate(t.date)}</td>
+         ${multiAcc ? `<td class="nowrap">${escapeHtml(accById(t.accId).naam)}</td>` : ''}
+         <td>${escapeHtml(t.name || '')}</td>
+         <td class="desc">${escapeHtml(t.desc || '')}</td>
+         <td>${t._own ? '<span class="tag" style="margin:0;">eigen overboeking</span>'
+             : `<select class="catSel ${t._cat ? '' : 'uncat'}" data-cat="${k}">${catOptions(t._cat, t.amount > 0 ? 'in' : 'uit')}</select>${t.cat ? '<span class="tag" title="Alleen voor deze transactie gekozen">los</span>' : ''}`}</td>
+         <td>${t._own ? '' : `<button class="fixBtn ${t._fixed ? 'on' : ''}" data-fix="${k}" title="${cpKey(t) in finSettings.fixed ? 'Zelf gekozen' : 'Automatisch'}">${t._fixed ? 'Vast' : 'Var.'}${cpKey(t) in finSettings.fixed ? '*' : ''}</button>`}</td>
+         <td class="num ${t.amount > 0 ? 'amt-pos' : 'amt-neg'}">${eur(t.amount)}</td>
+         <td style="text-align:center;"><input type="checkbox" data-own="${k}" ${t._own ? 'checked' : ''} title="Eigen overboeking"></td>
+       </tr>`; }).join('')}</tbody>`;
+
+  document.querySelectorAll('#finTxTable [data-own]').forEach(cb =>
+    cb.addEventListener('change', () => setOwn(cb.dataset.own, cb.checked)));
+  document.querySelectorAll('#finTxTable [data-cat]').forEach(sel =>
+    sel.addEventListener('change', () => setCat(sel.dataset.cat, sel.value)));
+  document.querySelectorAll('#finTxTable [data-fix]').forEach(b =>
+    b.addEventListener('click', () => toggleFixed(b.dataset.fix)));
+
+  const notes = [];
+  if (own) notes.push(`${own} eigen overboeking(en) tellen niet mee in de totalen.`);
+  if (txs.length > LIMIT) notes.push(`Eerste ${LIMIT} van ${txs.length} getoond; verfijn de selectie om meer te zien.`);
+  notes.push('Vast* = zelf gekozen voor deze tegenpartij.');
+  document.getElementById('finTxNote').textContent = notes.join(' ');
+}
+
+function txByKey(key){
+  const [accId, id] = key.split('|');
+  return { accId, t: finTx[accId] && finTx[accId].get(id) };
+}
+
+async function setCat(key, cat){
+  const { accId, t } = txByKey(key);
+  if (!t) return;
+  const remember = document.getElementById('finRemember').checked;
+  try{
+    if (remember){
+      const k = cpKey(t);
+      finSettings.rules = finSettings.rules.filter(r => !(r.type === 'name' && r.value === k));
+      if (cat) finSettings.rules.unshift({ type: 'name', value: k, cat, label: t.name || k });
+      await finSaveSettings();
+      if (t.cat){ delete t.cat; await saveMonth(accId, t.date.slice(0, 7)); }
+    } else {
+      if (cat) t.cat = cat; else delete t.cat;
+      await saveMonth(accId, t.date.slice(0, 7));
+    }
+  }catch(e){ console.error(e); setStatus('Opslaan mislukt.'); }
+  renderFinTx();
+}
+
+async function toggleFixed(key){
+  const { t } = txByKey(key);
+  if (!t) return;
+  const cur = fixedOf(t, catOf(t));
+  finSettings.fixed[cpKey(t)] = !cur;
+  try{ await finSaveSettings(); }catch(e){ console.error(e); setStatus('Opslaan mislukt.'); }
+  renderFinTx();
+}
+
+/* ---------- Beheer: categorieën, regels, vast/variabel ---------- */
+
+let catDraft = null;
+
+document.getElementById('finCatBtn').addEventListener('click', () => {
+  catDraft = JSON.parse(JSON.stringify(finSettings));
+  renderCatManager();
+  document.getElementById('finCatErr').textContent = '';
+  document.getElementById('finCatOverlay').style.display = 'flex';
+});
+document.getElementById('finCatCancel').addEventListener('click', () => document.getElementById('finCatOverlay').style.display = 'none');
+
+function usageCount(catId){
+  let n = 0;
+  for (const t of allTx()) if (!isOwnTransfer(t) && catOf(t) === catId) n++;
+  return n;
+}
+
+function refreshRuleCat(){
+  const sel = document.getElementById('finRuleCat');
+  const keep = sel.value;
+  sel.innerHTML = catDraft.categories.map(c => `<option value="${c.id}">${escapeHtml(c.naam)}</option>`).join('');
+  if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+
+function renderCatManager(){
+  const soortSel = s => ['uit', 'in', 'neutraal'].map(v => `<option value="${v}" ${v === s ? 'selected' : ''}>${{ uit:'Uitgave', in:'Inkomst', neutraal:'Neutraal' }[v]}</option>`).join('');
+  document.getElementById('finCatList').innerHTML = `<table class="finTable">
+    <thead><tr><th>Naam</th><th>Soort</th><th>Standaard vast</th><th class="num">Gebruikt</th><th></th></tr></thead>
+    <tbody>${catDraft.categories.map((c, i) => `<tr>
+      <td><input type="text" data-ci="${i}" data-f="naam" value="${escapeHtml(c.naam)}"></td>
+      <td><select data-ci="${i}" data-f="soort">${soortSel(c.soort)}</select></td>
+      <td style="text-align:center;"><input type="checkbox" data-ci="${i}" data-f="vast" ${c.vast ? 'checked' : ''}></td>
+      <td class="num">${finSettings.categories.some(x => x.id === c.id) ? usageCount(c.id) : '—'}</td>
+      <td><button class="iconBtn danger" data-cdel="${i}">Verwijderen</button></td></tr>`).join('')}</tbody></table>`;
+
+  const rules = catDraft.rules;
+  document.getElementById('finRuleList').innerHTML = rules.length === 0
+    ? '<p class="finNote">Nog geen eigen regels. Ze ontstaan vanzelf als je bij een transactie een categorie kiest met "Onthoud voor deze tegenpartij" aan.</p>'
+    : `<table class="finTable"><thead><tr><th>Als</th><th>Dan categorie</th><th></th></tr></thead><tbody>${rules.map((r, i) => `<tr>
+      <td>${r.type === 'name' ? `tegenpartij is <b>${escapeHtml(r.label || r.value)}</b>` : `tekst bevat <b>"${escapeHtml(r.value)}"</b>`}</td>
+      <td>${escapeHtml((catDraft.categories.find(c => c.id === r.cat) || { naam: '(verwijderd)' }).naam)}</td>
+      <td><button class="iconBtn danger" data-rdel="${i}">Verwijderen</button></td></tr>`).join('')}</tbody></table>`;
+
+  const fixed = Object.entries(catDraft.fixed);
+  document.getElementById('finFixedList').innerHTML = fixed.length === 0
+    ? '<p class="finNote">Nog geen eigen keuzes. Klik in de transactielijst op "Vast" of "Var." om dat per tegenpartij om te zetten.</p>'
+    : `<table class="finTable"><tbody>${fixed.map(([k, v], i) => `<tr><td>${escapeHtml(k)}</td><td>${v ? 'Vast' : 'Variabel'}</td>
+      <td><button class="iconBtn danger" data-fdel="${escapeHtml(k)}">Terug naar automatisch</button></td></tr>`).join('')}</tbody></table>`;
+
+  refreshRuleCat();
+
+  const root = document.getElementById('finCatOverlay');
+  root.querySelectorAll('[data-ci]').forEach(el => el.addEventListener('change', () => {
+    const c = catDraft.categories[+el.dataset.ci];
+    c[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value;
+    if (el.dataset.f === 'naam') refreshRuleCat();
+  }));
+  root.querySelectorAll('[data-cdel]').forEach(b => b.addEventListener('click', () => {
+    const c = catDraft.categories[+b.dataset.cdel];
+    const n = finSettings.categories.some(x => x.id === c.id) ? usageCount(c.id) : 0;
+    if (n && !confirm(`"${c.naam}" wordt bij ${n} transactie(s) gebruikt. Die worden weer "nog te categoriseren". Doorgaan?`)) return;
+    catDraft.categories.splice(+b.dataset.cdel, 1);
+    catDraft.rules = catDraft.rules.filter(r => r.cat !== c.id);
+    renderCatManager();
+  }));
+  root.querySelectorAll('[data-rdel]').forEach(b => b.addEventListener('click', () => { catDraft.rules.splice(+b.dataset.rdel, 1); renderCatManager(); }));
+  root.querySelectorAll('[data-fdel]').forEach(b => b.addEventListener('click', () => { delete catDraft.fixed[b.dataset.fdel]; renderCatManager(); }));
+}
+
+document.getElementById('finCatAdd').addEventListener('click', () => {
+  catDraft.categories.push({ id: 'c' + Date.now().toString(36), naam: 'Nieuwe categorie', soort: 'uit', vast: false });
+  renderCatManager();
+  const inputs = document.querySelectorAll('#finCatList input[data-f="naam"]');
+  inputs[inputs.length - 1].select();
+});
+
+document.getElementById('finRuleAdd').addEventListener('click', () => {
+  const v = document.getElementById('finRuleText').value.trim();
+  if (!v){ document.getElementById('finCatErr').textContent = 'Vul een tekst in voor de regel.'; return; }
+  catDraft.rules.unshift({ type: 'contains', value: v, cat: document.getElementById('finRuleCat').value });
+  document.getElementById('finRuleText').value = '';
+  document.getElementById('finCatErr').textContent = '';
+  renderCatManager();
+});
+
+document.getElementById('finCatDefaults').addEventListener('click', () => {
+  const missing = DEFAULT_CATS.filter(d => !catDraft.categories.some(c => c.id === d.id));
+  if (!missing.length){ document.getElementById('finCatErr').textContent = 'Alle standaardcategorieën zijn al aanwezig.'; return; }
+  catDraft.categories.push(...missing.map(c => ({ ...c })));
+  renderCatManager();
+});
+
+document.getElementById('finCatSave').addEventListener('click', async () => {
+  const errEl = document.getElementById('finCatErr');
+  if (catDraft.categories.some(c => !c.naam.trim())){ errEl.textContent = 'Elke categorie heeft een naam nodig.'; return; }
+  catDraft.categories.forEach(c => c.naam = c.naam.trim());
+  try{
+    finSettings = catDraft;
+    await finSaveSettings();
+    document.getElementById('finCatOverlay').style.display = 'none';
+    renderCatFilter();
+    renderFinTx();
+  }catch(e){ console.error(e); errEl.textContent = 'Opslaan mislukt.'; }
 });
 </script>
 </body>
