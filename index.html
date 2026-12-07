@@ -1,4 +1,4 @@
-<!-- fix-13 -->
+<!-- fix-14 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -259,6 +259,11 @@
     .ovTip{ position:static; margin:6px 2px 4px; box-shadow:none; white-space:normal; }
     header.topbar{ flex-wrap:wrap; gap:10px; align-items:center; }
     header.topbar h1{ font-size:1.3rem; }
+    /* fix-14: hoofdtabbladen passen op een smal scherm */
+    #app nav.tabs{ overflow-x:auto; scrollbar-width:none; }
+    #app nav.tabs{ justify-content:space-between; gap:0; }
+    #app nav.tabs button{ margin-right:0; padding:10px 4px; font-size:0.86rem; white-space:nowrap; flex:0 0 auto; }
+    #finSubnav button{ padding:9px 10px; }
     #changePassBtn, #lockBtn{ padding:5px 9px; font-size:0.76rem; }
   }
 
@@ -2769,7 +2774,7 @@ function classify(t){
   return { cat, soort, fixed, v: soort === 'in' ? t.amount : -t.amount };
 }
 
-function aggregate(year, acc){
+function aggregate(year, acc, onlyMonths){
   const months = Array.from({ length: 12 }, () => ({ inV:0, inVar:0, uitV:0, uitVar:0, sparen:0 }));
   const cats = {};       // key -> { vast, variabel, n }
   const covered = new Set();
@@ -2778,8 +2783,9 @@ function aggregate(year, acc){
   let has = false;
   for (const t of allTx()){
     if (!t.date.startsWith(year) || (acc && t.accId !== acc)) continue;
-    has = true;
     const m = +t.date.slice(5, 7) - 1;
+    if (onlyMonths && !onlyMonths.has(m)) continue;
+    has = true;
     covered.add(m);
     const k = classify(t);
     rows.push({ t, k });
@@ -2816,8 +2822,20 @@ function renderOvFilters(){
 }
 ['ovAcc', 'ovYear'].forEach(id => document.getElementById(id).addEventListener('change', renderOverview));
 
+// Een maand telt als volledig als er transacties zijn vanaf (uiterlijk) de 5e tot (minstens) de 25e
+function prevComplete(year, acc, months){
+  const span = {};
+  for (const t of allTx()){
+    if (!t.date.startsWith(year) || (acc && t.accId !== acc)) continue;
+    const m = +t.date.slice(5, 7) - 1, d = +t.date.slice(8, 10);
+    const s = span[m] = span[m] || { min: 31, max: 0 };
+    s.min = Math.min(s.min, d); s.max = Math.max(s.max, d);
+  }
+  return [...months].every(m => span[m] && span[m].min <= 5 && span[m].max >= 25);
+}
+
 function pctDelta(cur, prev){
-  if (!prev) return '';
+  if (!prev) return '—';
   const d = cur - prev, p = d / Math.abs(prev) * 100;
   return `${d >= 0 ? '+' : ''}${eur(d)} (${d >= 0 ? '+' : ''}${p.toFixed(0)}%)`;
 }
@@ -2835,7 +2853,11 @@ function renderOverview(){
   }
   const cur = aggregate(year, acc);
   const prevY = String(+year - 1);
-  const prev = aggregate(prevY, acc);
+  // fix-14: alleen vergelijken als vorig jaar dezelfde maanden volledig heeft, en dan alleen die maanden
+  const prevAll = aggregate(prevY, acc);
+  const comparable = cur.covered.size > 0 && [...cur.covered].every(m => prevAll.covered.has(m)) &&
+                     prevComplete(prevY, acc, cur.covered);
+  const prev = comparable ? aggregate(prevY, acc, cur.covered) : { has: false, cats: {}, tot: { inV:0, inVar:0, uitV:0, uitVar:0 } };
   const nMon = cur.covered.size || 1;
   const inT = cur.tot.inV + cur.tot.inVar, uitT = cur.tot.uitV + cur.tot.uitVar;
   const pIn = prev.tot.inV + prev.tot.inVar, pUit = prev.tot.uitV + prev.tot.uitVar;
@@ -2856,7 +2878,8 @@ function renderOverview(){
       <div class="lbl">variabel gem. ${eur(cur.tot.uitVar / nMon)} p/m</div></div>
     <div class="finTotal"><div class="lbl">Gespaard / belegd (netto)</div><div class="val">${eur(cur.tot.sparen)}</div></div>
   </div>
-  <p class="finNote" style="margin:-4px 0 14px;">Periode met gegevens: ${monthsNote}. Gemiddelden zijn over die maanden berekend. Eigen overboekingen tellen niet mee.</p>`;
+  <p class="finNote" style="margin:-4px 0 14px;">Periode met gegevens: ${monthsNote}. Gemiddelden zijn over die maanden berekend. Eigen overboekingen tellen niet mee.
+  ${prev.has ? `Vergelijking met ${prevY} over dezelfde maanden.` : (prevAll.has ? `Geen vergelijking met ${prevY}: daarvan zijn niet dezelfde maanden volledig ingelezen.` : '')}</p>`;
 
   // --- Categorieën ---
   const catRows = (soort) => {
