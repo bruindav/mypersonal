@@ -1,4 +1,4 @@
-<!-- fix-5 -->
+<!-- fix-6 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -644,9 +644,9 @@
 <div class="finOverlay" id="finImpOverlay">
   <div class="finCard">
     <h2>Bij- en afschrijvingen inlezen</h2>
-    <p class="hint">Ondersteund: ABN AMRO <b>TXT</b> (.TAB) en <b>MT940</b>, ING <b>CSV</b>, en elk ander CSV-bestand (zoals de ABN AMRO-creditcard via ICS) door eenmalig de kolommen aan te wijzen. Het bestand wordt alleen in je browser gelezen; er wordt pas iets (versleuteld) opgeslagen na "Importeren". Transacties die al aanwezig zijn worden overgeslagen.</p>
+    <p class="hint">Ondersteund: ABN AMRO <b>TXT</b> (.TAB), <b>MT940</b> en <b>Excel</b> (.xls/.xlsx), ING <b>CSV</b>, en elk ander CSV- of Excel-bestand (zoals de ABN AMRO-creditcard via ICS) door eenmalig de kolommen aan te wijzen. Het bestand wordt alleen in je browser gelezen; er wordt pas iets (versleuteld) opgeslagen na "Importeren". Transacties die al aanwezig zijn worden overgeslagen.</p>
     <div class="mapGrid">
-      <div><label>Bestand</label><input type="file" id="finImpFile" accept=".tab,.txt,.csv,.sta,.940,.mt940"></div>
+      <div><label>Bestand</label><input type="file" id="finImpFile" accept=".tab,.txt,.csv,.sta,.940,.mt940,.xls,.xlsx"></div>
       <div><label>Rekening</label><select id="finImpAcc"></select></div>
     </div>
     <div id="finImpMap" style="display:none;"></div>
@@ -1590,6 +1590,45 @@ function readFileText(file){
   });
 }
 
+/* ---------- Excel (fix-6) ---------- */
+let xlsxLoading = null;
+function loadXlsx(){
+  if (window.XLSX) return Promise.resolve();
+  if (!xlsxLoading) xlsxLoading = new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    sc.onload = resolve;
+    sc.onerror = () => { xlsxLoading = null; reject(new Error('Excel-lezer kon niet geladen worden (internetverbinding?).')); };
+    document.head.appendChild(sc);
+  });
+  return xlsxLoading;
+}
+
+function isExcelFile(file, head){
+  return /\.xlsx?$/i.test(file.name) ||
+    (head[0] === 0x50 && head[1] === 0x4B) ||                       // xlsx (zip)
+    (head[0] === 0xD0 && head[1] === 0xCF && head[2] === 0x11);      // oud .xls
+}
+
+// Leest het eerste werkblad als rijen met tekstwaarden
+async function readExcelRows(file){
+  await loadXlsx();
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type:'array', cellNF:true });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header:1, raw:true, defval:'' });
+  const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+  // Datumcellen omzetten naar JJJJ-MM-DD, getallen naar tekst
+  return rows.map((r, ri) => r.map((v, ci) => {
+    const cell = ws[XLSX.utils.encode_cell({ r: ri + range.s.r, c: ci + range.s.c })];
+    if (cell && cell.t === 'n' && cell.z && XLSX.SSF.is_date(cell.z)){
+      const d = XLSX.SSF.parse_date_code(cell.v);
+      return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+    }
+    return typeof v === 'number' ? String(v) : String(v).trim();
+  })).filter(r => r.some(x => x !== ''));
+}
+
 function parseAmount(v){
   let s = String(v == null ? '' : v).trim().replace(/[€\s]/g, '').replace(/^\+/, '');
   if (!s) return NaN;
@@ -1607,6 +1646,10 @@ function parseDate(v){
   if ((m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/))) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   if ((m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2})$/))) return `20${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   if ((m = s.match(/^(\d{2})(\d{2})(\d{2})$/))) return `20${m[1]}-${m[2]}-${m[3]}`;
+  if (/^\d{5}(\.\d+)?$/.test(s)){ // Excel-datumgetal
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.round(parseFloat(s)) * 86400000);
+    return d.toISOString().slice(0, 10);
+  }
   return null;
 }
 
@@ -1704,15 +1747,30 @@ function guessCsvMap(headers){
   const h = headers.map(x => x.toLowerCase().trim());
   const find = (...res) => h.findIndex(x => res.some(r => r.test(x)));
   return {
-    date: find(/^datum$/, /^date$/, /transactiedatum/, /boekdatum/, /^transaction date/),
+    date: find(/^datum$/, /^date$/, /transactiedatum/, /^transactiondate$/, /boekdatum/, /^transaction date/),
     amount: find(/^bedrag/, /^amount/),
     afbij: find(/^af bij$/, /^debit\/credit$/, /^af\/bij$/),
     name: find(/^naam/, /^name/, /^tegenpartij$/, /^omschrijving$/, /^description$/),
     counter: find(/^tegenrekening/, /^counterparty$/, /^iban tegenpartij/),
-    account: find(/^rekening$/, /^account$/, /^iban\/bban$/),
+    account: find(/^rekening$/, /^account$/, /^iban\/bban$/, /^accountnumber$/, /^rekeningnummer$/),
     desc: find(/^mededelingen$/, /^notifications$/, /^omschrijving$/, /^description$/),
     invert: false
   };
+}
+
+// ABN AMRO Excel-export: accountNumber, mutationcode, transactiondate, valuedate,
+// startsaldo, endsaldo, amount, description (of Nederlandse varianten)
+function isAbnXlsHeader(headers){
+  const h = headers.map(x => String(x).toLowerCase().trim());
+  return h.some(x => /^(mutationcode|startsaldo|beginsaldo)$/.test(x)) && h.some(x => /^(description|omschrijving)$/.test(x));
+}
+
+function parseAbnXls(headers, rows){
+  const h = headers.map(x => String(x).toLowerCase().trim());
+  const ix = (...n) => h.findIndex(x => n.includes(x));
+  const iAcc = ix('accountnumber', 'rekeningnummer'), iDate = ix('transactiondate', 'transactiedatum'),
+        iAmt = ix('amount', 'bedrag'), iDesc = ix('description', 'omschrijving');
+  return rows.map(r => ({ fileAcc: normIban(r[iAcc]), date: parseDate(r[iDate]), amount: parseAmount(r[iAmt]), ...parseAbnDesc(r[iDesc]) }));
 }
 
 function isIngHeader(headers){
@@ -1770,6 +1828,24 @@ async function impReadFile(){
   document.getElementById('finImpGo').disabled = true;
   if (!file) return;
   try{
+    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    if (isExcelFile(file, head)){
+      const rows = await readExcelRows(file);
+      if (rows.length < 2) throw new Error('Geen transacties gevonden in dit werkblad.');
+      const headers = rows[0];
+      imp = { format: 'xlsx', headers, csvRows: rows.slice(1), sig: 'xlsx|' + headers.join('|').toLowerCase() };
+      if (isAbnXlsHeader(headers)){
+        imp.format = 'abn-xls';
+        imp.parsed = parseAbnXls(headers, imp.csvRows);
+      } else if (isIngHeader(headers)){
+        imp.parsed = applyCsvMap(imp.csvRows, guessCsvMap(headers));
+      } else {
+        impShowMap();
+        return;
+      }
+      impResolve();
+      return;
+    }
     const text = await readFileText(file);
     const firstLine = text.split(/\r?\n/).find(l => l.trim()) || '';
     const tabCols = firstLine.split('\t');
@@ -1813,7 +1889,7 @@ function impShowMap(){
   const sample = imp.csvRows.slice(0, 3).map(r => `<tr>${r.map(c => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('');
 
   wrap.innerHTML = `
-    <p class="hint" style="margin-top:6px;">Dit CSV-formaat is niet automatisch herkend. Wijs eenmalig de kolommen aan; dit wordt per rekening onthouden.${saved ? ' <b>Opgeslagen koppeling gevonden.</b>' : ''}</p>
+    <p class="hint" style="margin-top:6px;">Dit bestandsformaat is niet automatisch herkend. Wijs eenmalig de kolommen aan; dit wordt per rekening onthouden.${saved ? ' <b>Opgeslagen koppeling gevonden.</b>' : ''}</p>
     <div class="tableWrap"><table class="finTable"><thead><tr>${imp.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${sample}</tbody></table></div>
     <div class="mapGrid">${fields.map(([k, l]) => `<div><label>${l}</label><select data-map="${k}">${opts(map[k])}</select></div>`).join('')}</div>
     <label class="checkRow"><input type="checkbox" id="finMapInvert" ${map.invert ? 'checked' : ''}> Positieve bedragen zijn uitgaven (gebruikelijk bij creditcards)</label>
@@ -1914,7 +1990,7 @@ async function impPreview(){
 
   prev.innerHTML = items.length === 0 ? '<p class="finErr">Geen geldige transacties gevonden.</p>' : `
     <div class="finTotals">
-      <div class="finTotal"><div class="lbl">Formaat</div><div class="val" style="font-size:0.9rem;">${{ 'abn-tab':'ABN AMRO TXT', mt940:'MT940', 'ing-csv':'ING CSV', csv:'CSV (eigen koppeling)' }[imp.format]}</div></div>
+      <div class="finTotal"><div class="lbl">Formaat</div><div class="val" style="font-size:0.9rem;">${{ 'abn-tab':'ABN AMRO TXT', mt940:'MT940', 'ing-csv':'ING CSV', csv:'CSV (eigen koppeling)', 'abn-xls':'ABN AMRO Excel', xlsx:'Excel' }[imp.format]}</div></div>
       <div class="finTotal"><div class="lbl">Periode</div><div class="val" style="font-size:0.9rem;">${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}</div></div>
       <div class="finTotal"><div class="lbl">Nieuw</div><div class="val">${fresh.length}</div></div>
       <div class="finTotal"><div class="lbl">Al aanwezig (overgeslagen)</div><div class="val">${items.length - fresh.length}</div></div>
@@ -1956,7 +2032,7 @@ document.getElementById('finImpGo').addEventListener('click', async () => {
     }
 
     // 2. Kolomkoppeling onthouden bij de rekening
-    if (imp.format === 'csv' && imp.map){
+    if ((imp.format === 'csv' || imp.format === 'xlsx') && imp.map){
       const acc = accById(document.getElementById('finImpAcc').value);
       if (acc){ acc.csvMap = imp.map; await saveAccount(acc); }
     }
