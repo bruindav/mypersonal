@@ -1,4 +1,4 @@
-<!-- fix-7 -->
+<!-- fix-8 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -644,9 +644,9 @@
 <div class="finOverlay" id="finImpOverlay">
   <div class="finCard">
     <h2>Bij- en afschrijvingen inlezen</h2>
-    <p class="hint">Ondersteund: ABN AMRO <b>TXT</b> (.TAB), <b>MT940</b> en <b>Excel</b> (.xls/.xlsx), ING <b>CSV</b>, en elk ander CSV- of Excel-bestand (zoals de ABN AMRO-creditcard via ICS) door eenmalig de kolommen aan te wijzen. Het bestand wordt alleen in je browser gelezen; er wordt pas iets (versleuteld) opgeslagen na "Importeren". Transacties die al aanwezig zijn worden overgeslagen.</p>
+    <p class="hint">Ondersteund: ABN AMRO <b>TXT</b> (.TAB), <b>MT940</b> en <b>Excel</b> (.xls/.xlsx), ING <b>CSV</b>, het maandoverzicht van de ABN AMRO-creditcard (<b>PDF</b> van ICS), en elk ander CSV- of Excel-bestand door eenmalig de kolommen aan te wijzen. Je kunt meerdere bestanden tegelijk kiezen, bijvoorbeeld alle maandoverzichten van een jaar. Het bestand wordt alleen in je browser gelezen; er wordt pas iets (versleuteld) opgeslagen na "Importeren". Transacties die al aanwezig zijn worden overgeslagen.</p>
     <div class="mapGrid">
-      <div><label>Bestand</label><input type="file" id="finImpFile" accept=".tab,.txt,.csv,.sta,.940,.mt940,.xls,.xlsx"></div>
+      <div><label>Bestand(en)</label><input type="file" id="finImpFile" multiple accept=".tab,.txt,.csv,.sta,.940,.mt940,.xls,.xlsx,.pdf"></div>
       <div><label>Rekening</label><select id="finImpAcc"></select></div>
     </div>
     <div id="finImpMap" style="display:none;"></div>
@@ -1388,7 +1388,7 @@ function isOwnTransfer(t){
   // Aflossing creditcard vanaf de betaalrekening
   if (hasCard && acc && acc.type !== 'creditcard' && /international card services|\bics\b/.test(txt)) return true;
   // Ontvangen aflossing op de creditcard zelf
-  if (acc && acc.type === 'creditcard' && t.amount > 0 && /(betaling|incasso|ontvangen|aflossing|dank u)/.test(txt)) return true;
+  if (acc && acc.type === 'creditcard' && t.amount > 0 && /(betaling|incasso|ontvangen|aflossing|dank u|ge[iï]ncasseerd)/.test(txt)) return true;
   return false;
 }
 
@@ -1823,54 +1823,138 @@ document.getElementById('finImpCancel').addEventListener('click', () => document
 document.getElementById('finImpFile').addEventListener('change', impReadFile);
 document.getElementById('finImpAcc').addEventListener('change', () => { if (imp && imp.parsed) impResolve(); else if (imp && imp.format === 'csv') impShowMap(); });
 
+/* ---------- PDF: creditcard-maandoverzicht ICS (fix-8) ---------- */
+const PDFJS_BASE = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+let pdfjsLoading = null;
+function loadPdfjs(){
+  if (window.pdfjsLib) return Promise.resolve();
+  if (!pdfjsLoading) pdfjsLoading = new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = PDFJS_BASE + 'pdf.min.js';
+    sc.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + 'pdf.worker.min.js'; resolve(); };
+    sc.onerror = () => { pdfjsLoading = null; reject(new Error('PDF-lezer kon niet geladen worden (internetverbinding?).')); };
+    document.head.appendChild(sc);
+  });
+  return pdfjsLoading;
+}
+
+const NL_MON = { jan:1, feb:2, mrt:3, maa:3, apr:4, mei:5, jun:6, jul:7, aug:8, sep:9, okt:10, nov:11, dec:12 };
+const NL_MON_FULL = { januari:1, februari:2, maart:3, april:4, mei:5, juni:6, juli:7, augustus:8, september:9, oktober:10, november:11, december:12 };
+
+// Tekstregels opbouwen uit een PDF (items per pagina gegroepeerd op hoogte)
+async function pdfLines(file){
+  await loadPdfjs();
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const lines = [];
+  for (let p = 1; p <= pdf.numPages; p++){
+    const tc = await (await pdf.getPage(p)).getTextContent();
+    const rows = [];
+    for (const it of tc.items){
+      if (!it.str || !it.str.trim()) continue;
+      const y = it.transform[5], x = it.transform[4];
+      let row = rows.find(r => Math.abs(r.y - y) < 3);
+      if (!row){ row = { y, items: [] }; rows.push(row); }
+      row.items.push({ x, w: it.width, s: it.str });
+    }
+    rows.sort((a, b) => b.y - a.y);
+    for (const r of rows){
+      r.items.sort((a, b) => a.x - b.x);
+      let line = '', end = null;
+      for (const it of r.items){
+        if (end !== null) line += (it.x - end > 12 ? '   ' : (it.x - end > 1 ? ' ' : ''));
+        line += it.s; end = it.x + it.w;
+      }
+      lines.push(line.trim());
+    }
+  }
+  return lines;
+}
+
+function parseIcsLines(lines){
+  const all = lines.join('\n');
+  const sm = all.match(/(\d{1,2})\s+(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)\s+(\d{4})/i);
+  if (!sm) throw new Error('Datum van het rekeningoverzicht niet gevonden.');
+  const stMonth = NL_MON_FULL[sm[2].toLowerCase()], stYear = parseInt(sm[3], 10);
+  const cm = all.match(/laatste vier cijfers\s+(\d{4})/i);
+  const card = cm ? 'CARD' + cm[1] : '';
+  const re = /^(\d{1,2})\s+([a-z]{3})\.?\s+(\d{1,2})\s+([a-z]{3})\.?\s+(.+?)\s+(\d{1,3}(?:\.\d{3})*,\d{2})\s+(Af|Bij)$/i;
+  const out = [];
+  for (const l of lines){
+    const m = l.match(re);
+    if (!m) continue;
+    const mon = NL_MON[m[2].toLowerCase()];
+    if (!mon) continue;
+    const year = mon > stMonth ? stYear - 1 : stYear;           // december-aankoop op januari-overzicht
+    const desc = m[5].replace(/\s+\d[\d.]*,\d{2}\s+[A-Z]{3}$/, '').trim();   // bedrag in vreemde valuta weg
+    const amt = parseFloat(m[6].replace(/\./g, '').replace(',', '.'));
+    out.push({ fileAcc: card, date: `${year}-${String(mon).padStart(2, '0')}-${m[1].padStart(2, '0')}`,
+      amount: m[7].toLowerCase() === 'af' ? -amt : amt,
+      name: desc.split(/\s{2,}/)[0].trim(), iban: '', desc: desc.replace(/\s+/g, ' ') });
+  }
+  return out;
+}
+
+async function parsePdfFile(file){
+  const lines = await pdfLines(file);
+  const all = lines.join('\n');
+  if (!/International Card Services|icscards/i.test(all)){
+    throw new Error(`"${file.name}": deze PDF wordt niet herkend. Alleen creditcardoverzichten van ICS worden ondersteund.`);
+  }
+  return parseIcsLines(lines);
+}
+
+/* ---------- Eén bestand herkennen ---------- */
+async function parseOneFile(file){
+  const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+  if (/\.pdf$/i.test(file.name) || String.fromCharCode(...head) === '%PDF-'){
+    return { format: 'ics-pdf', parsed: await parsePdfFile(file) };
+  }
+  if (isExcelFile(file, head)){
+    const rows = await readExcelRows(file);
+    if (rows.length < 2) throw new Error(`"${file.name}": geen transacties gevonden in dit werkblad.`);
+    const headers = rows[0], csvRows = rows.slice(1);
+    if (isAbnXlsHeader(headers)) return { format: 'abn-xls', parsed: parseAbnXls(headers, csvRows) };
+    if (isIngHeader(headers)) return { format: 'xlsx', parsed: applyCsvMap(csvRows, guessCsvMap(headers)) };
+    return { needsMap: true, format: 'xlsx', headers, csvRows, sig: 'xlsx|' + headers.join('|').toLowerCase() };
+  }
+  const text = await readFileText(file);
+  const firstLine = text.split(/\r?\n/).find(l => l.trim()) || '';
+  const tabCols = firstLine.split('\t');
+  if (/:25:/.test(text) && /:61:/.test(text)) return { format: 'mt940', parsed: parseMt940(text) };
+  if (tabCols.length >= 8 && /^\d{8}$/.test(tabCols[2].trim())) return { format: 'abn-tab', parsed: parseAbnTab(text) };
+  const rows = parseCsv(text, detectSep(firstLine));
+  if (rows.length < 2) throw new Error(`"${file.name}": geen transacties gevonden.`);
+  const headers = rows[0], csvRows = rows.slice(1);
+  if (isIngHeader(headers)) return { format: 'ing-csv', parsed: applyCsvMap(csvRows, guessCsvMap(headers)) };
+  return { needsMap: true, format: 'csv', headers, csvRows, sig: headers.join('|').toLowerCase() };
+}
+
 async function impReadFile(){
-  const file = document.getElementById('finImpFile').files[0];
+  const files = [...document.getElementById('finImpFile').files];
   const errEl = document.getElementById('finImpErr');
   errEl.textContent = '';
   document.getElementById('finImpPreview').innerHTML = '';
   document.getElementById('finImpUnknown').innerHTML = '';
   document.getElementById('finImpMap').style.display = 'none';
   document.getElementById('finImpGo').disabled = true;
-  if (!file) return;
+  if (!files.length) return;
   try{
-    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-    if (isExcelFile(file, head)){
-      const rows = await readExcelRows(file);
-      if (rows.length < 2) throw new Error('Geen transacties gevonden in dit werkblad.');
-      const headers = rows[0];
-      imp = { format: 'xlsx', headers, csvRows: rows.slice(1), sig: 'xlsx|' + headers.join('|').toLowerCase() };
-      if (isAbnXlsHeader(headers)){
-        imp.format = 'abn-xls';
-        imp.parsed = parseAbnXls(headers, imp.csvRows);
-      } else if (isIngHeader(headers)){
-        imp.parsed = applyCsvMap(imp.csvRows, guessCsvMap(headers));
-      } else {
-        impShowMap();
-        return;
-      }
-      impResolve();
+    const results = [];
+    for (const f of files){
+      if (files.length > 1) errEl.textContent = `Lezen... ${results.length + 1}/${files.length}`;
+      results.push({ ...(await parseOneFile(f)), fileName: f.name });
+    }
+    errEl.textContent = '';
+    const needMap = results.find(r => r.needsMap);
+    if (needMap){
+      if (files.length > 1) throw new Error(`"${needMap.fileName}" moet eerst apart ingelezen worden om eenmalig de kolommen aan te wijzen.`);
+      imp = needMap;
+      impShowMap();
       return;
     }
-    const text = await readFileText(file);
-    const firstLine = text.split(/\r?\n/).find(l => l.trim()) || '';
-    const tabCols = firstLine.split('\t');
-    if (/:25:/.test(text) && /:61:/.test(text)){
-      imp = { format: 'mt940', parsed: parseMt940(text) };
-    } else if (tabCols.length >= 8 && /^\d{8}$/.test(tabCols[2].trim())){
-      imp = { format: 'abn-tab', parsed: parseAbnTab(text) };
-    } else {
-      const rows = parseCsv(text, detectSep(firstLine));
-      if (rows.length < 2) throw new Error('Geen transacties gevonden in dit bestand.');
-      const headers = rows[0];
-      imp = { format: 'csv', headers, csvRows: rows.slice(1), sig: headers.join('|').toLowerCase() };
-      if (isIngHeader(headers)){
-        imp.format = 'ing-csv';
-        imp.parsed = applyCsvMap(imp.csvRows, guessCsvMap(headers));
-      } else {
-        impShowMap();
-        return;
-      }
-    }
+    const formats = [...new Set(results.map(r => r.format))];
+    imp = { format: formats.length === 1 ? formats[0] : 'mixed', formats, fileCount: files.length,
+            parsed: results.flatMap((r, fi) => r.parsed.map(t => ({ ...t, _f: fi }))) };
     impResolve();
   }catch(e){
     console.error(e);
@@ -1913,6 +1997,7 @@ function impShowMap(){
 }
 
 function guessBank(iban){
+  if (/^CARD/.test(iban)) return 'ics';
   if (/^NL\d{2}ABNA/.test(iban)) return 'abn';
   if (/^NL\d{2}INGB/.test(iban)) return 'ing';
   return 'other';
@@ -1921,6 +2006,12 @@ function guessBank(iban){
 function matchAccount(fileAcc){
   if (!fileAcc) return null;
   const strip = x => x.replace(/^0+/, '');
+  if (fileAcc.startsWith('CARD')){   // fix-8: creditcard op laatste 4 cijfers
+    const last4 = fileAcc.slice(4);
+    return finAccounts.find(a => a.type === 'creditcard' && normIban(a.iban).endsWith(last4)) ||
+           (finAccounts.filter(a => a.type === 'creditcard').length === 1 && !finAccounts.find(a => a.type === 'creditcard').iban
+              ? finAccounts.find(a => a.type === 'creditcard') : null);
+  }
   return finAccounts.find(a => {
     const ib = normIban(a.iban);
     if (!ib) return false;
@@ -1951,7 +2042,7 @@ function impResolve(){
   }
   imp.newAccs = {};
   unk.innerHTML = unknownNums.map(n => `
-    <div class="unknownAcc">Onbekende rekening <b>${escapeHtml(n)}</b>:
+    <div class="unknownAcc">Onbekende rekening <b>${escapeHtml(n.startsWith('CARD') ? 'Creditcard …' + n.slice(4) : n)}</b>:
       <select data-unk="${escapeHtml(n)}">
         <option value="__new">Nieuwe rekening aanmaken</option>
         ${finAccounts.map(a => `<option value="${a.id}">Hoort bij: ${escapeHtml(a.naam)}</option>`).join('')}
@@ -1974,6 +2065,12 @@ async function txId(accId, t, n){
   return [...new Uint8Array(h)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+const FMT_LABELS = { 'abn-tab':'ABN AMRO TXT', mt940:'MT940', 'ing-csv':'ING CSV', csv:'CSV (eigen koppeling)', 'abn-xls':'ABN AMRO Excel', xlsx:'Excel', 'ics-pdf':'Creditcard PDF' };
+function fmtLabels(){
+  const list = (imp.formats || [imp.format]).map(f => FMT_LABELS[f] || f).join(', ');
+  return imp.fileCount > 1 ? `${list} (${imp.fileCount} bestanden)` : list;
+}
+
 async function impPreview(){
   const prev = document.getElementById('finImpPreview');
   prev.innerHTML = '<p class="hint">Controleren...</p>';
@@ -1981,10 +2078,13 @@ async function impPreview(){
   const items = [];
   for (const t of imp.valid){
     const accId = imp.accFor(t);
-    const key = `${accId}|${t.date}|${t.amount.toFixed(2)}|${t.name}|${t.desc}`;
+    // volgnummer per bestand, zodat overlappende bestanden elkaar herkennen
+    const key = `${t._f || 0}|${accId}|${t.date}|${t.amount.toFixed(2)}|${t.name}|${t.desc}`;
     const n = seen[key] = (seen[key] || 0) + 1;
     const id = await txId(accId, t, n);
-    const dup = !accId.startsWith('__new') && finTx[accId] && finTx[accId].has(id);
+    const batchKey = accId + '|' + id;
+    const dup = (!accId.startsWith('__new') && finTx[accId] && finTx[accId].has(id)) || seen[batchKey];
+    seen[batchKey] = true;
     items.push({ accId, dup, tx: { id, date: t.date, amount: Math.round(t.amount * 100) / 100, name: t.name || '', iban: t.iban || '', desc: t.desc || '', src: imp.format } });
   }
   imp.items = items;
@@ -1992,12 +2092,12 @@ async function impPreview(){
   const dates = items.map(i => i.tx.date).sort();
   const bij = fresh.filter(i => i.tx.amount > 0).reduce((s, i) => s + i.tx.amount, 0);
   const af = fresh.filter(i => i.tx.amount < 0).reduce((s, i) => s + i.tx.amount, 0);
-  const accName = id => id.startsWith('__new:') ? `Nieuw: ${id.slice(6)}` : (accById(id) || {}).naam || '?';
+  const accName = id => id.startsWith('__new:') ? `Nieuw: ${id.slice(6).replace(/^CARD/, 'creditcard …')}` : (accById(id) || {}).naam || '?';
   const LIMIT = 300;
 
   prev.innerHTML = items.length === 0 ? '<p class="finErr">Geen geldige transacties gevonden.</p>' : `
     <div class="finTotals">
-      <div class="finTotal"><div class="lbl">Formaat</div><div class="val" style="font-size:0.9rem;">${{ 'abn-tab':'ABN AMRO TXT', mt940:'MT940', 'ing-csv':'ING CSV', csv:'CSV (eigen koppeling)', 'abn-xls':'ABN AMRO Excel', xlsx:'Excel' }[imp.format]}</div></div>
+      <div class="finTotal"><div class="lbl">Formaat</div><div class="val" style="font-size:0.9rem;">${fmtLabels()}</div></div>
       <div class="finTotal"><div class="lbl">Periode</div><div class="val" style="font-size:0.9rem;">${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}</div></div>
       <div class="finTotal"><div class="lbl">Nieuw</div><div class="val">${fresh.length}</div></div>
       <div class="finTotal"><div class="lbl">Al aanwezig (overgeslagen)</div><div class="val">${items.length - fresh.length}</div></div>
@@ -2030,7 +2130,10 @@ document.getElementById('finImpGo').addEventListener('click', async () => {
       const num = i.accId.slice(6);
       if (!newIds[num]){
         const bank = guessBank(num);
-        const acc = { id: FIN_ACCOUNTS.doc().id, naam: `${FIN_BANKS[bank] === 'Anders' ? 'Rekening' : FIN_BANKS[bank]} …${num.slice(-4)}`, bank, type: 'betaal', iban: num };
+        const isCard = num.startsWith('CARD');
+        const acc = isCard
+          ? { id: FIN_ACCOUNTS.doc().id, naam: `Creditcard …${num.slice(4)}`, bank, type: 'creditcard', iban: num.slice(4) }
+          : { id: FIN_ACCOUNTS.doc().id, naam: `${FIN_BANKS[bank] === 'Anders' ? 'Rekening' : FIN_BANKS[bank]} …${num.slice(-4)}`, bank, type: 'betaal', iban: num };
         await saveAccount(acc);
         finAccounts.push(acc);
         newIds[num] = acc.id;
