@@ -1,4 +1,4 @@
-<!-- fix-11 -->
+<!-- fix-12 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -2499,6 +2499,16 @@ function renderFinTx(){
 
 /* ---------- fix-11: nog te categoriseren, per tegenpartij ---------- */
 let todoShowAll = false;
+
+// fix-12: bedrag per transactie tonen, totaal eronder
+function todoAmount(g){
+  if (g.n === 1) return eur(g.sum);
+  const same = Math.abs(g.max - g.min) < 0.005;
+  const line = same ? `${g.n} × ${eur(g.min)}` : `${g.n} × gem. ${eur(g.sum / g.n)}`;
+  const [lo, hi] = Math.abs(g.min) <= Math.abs(g.max) ? [g.min, g.max] : [g.max, g.min];
+  const range = same ? '' : `<small>van ${eur(lo)} tot ${eur(hi)}</small>`;
+  return `${line}${range}<small>totaal ${eur(g.sum)}</small>`;
+}
 function renderTodo(){
   const el = document.getElementById('finTodo');
   const acc = document.getElementById('finFAcc').value;
@@ -2508,8 +2518,9 @@ function renderTodo(){
     if ((acc && t.accId !== acc) || (year && !t.date.startsWith(year))) continue;
     if (isOwnTransfer(t) || catOf(t)) continue;
     const k = cpKey(t);
-    const g = groups[k] = groups[k] || { key: k, name: t.name || t.desc || '(geen naam)', n: 0, sum: 0, abs: 0, ex: t.desc, inN: 0 };
+    const g = groups[k] = groups[k] || { key: k, name: t.name || t.desc || '(geen naam)', n: 0, sum: 0, abs: 0, ex: t.desc, inN: 0, min: Infinity, max: -Infinity };
     g.n++; g.sum += t.amount; g.abs += Math.abs(t.amount); if (t.amount > 0) g.inN++;
+    g.min = Math.min(g.min, t.amount); g.max = Math.max(g.max, t.amount);
   }
   const list = Object.values(groups).sort((a, b) => b.abs - a.abs);
   if (!list.length){
@@ -2523,7 +2534,7 @@ function renderTodo(){
     <p class="sub">Kies per tegenpartij een categorie. Dat geldt meteen voor al hun transacties, ook die je later inleest. Grootste bedragen staan bovenaan.</p>
     ${shown.map(g => `<div class="todoRow">
       <div><div class="nm">${escapeHtml(g.name)}</div><div class="ex">${escapeHtml((g.ex || '').slice(0, 90))}</div></div>
-      <div class="am">${eur(g.sum)}<small>${g.n}×</small></div>
+      <div class="am">${todoAmount(g)}</div>
       <select data-todo="${escapeHtml(g.key)}" data-label="${escapeHtml(g.name)}">
         <option value="">Kies categorie…</option>
         <option value="__own">↔ Eigen overboeking (telt niet mee)</option>
