@@ -1,0 +1,45 @@
+<!-- fix-17 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232b37"/>
+      <stop offset="1" stop-color="#12161d"/>
+    </linearGradient>
+    <linearGradient id="door" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2c3543"/>
+      <stop offset="1" stop-color="#1b212b"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e6ca97"/>
+      <stop offset="1" stop-color="#a9844a"/>
+    </linearGradient>
+  </defs>
+  <!-- achtergrond -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- kluiskast -->
+  <rect x="72" y="80" width="368" height="336" rx="40" fill="#151a22" stroke="url(#brass)" stroke-width="14"/>
+  <!-- deur -->
+  <rect x="104" y="112" width="304" height="272" rx="24" fill="url(#door)" stroke="#c9a46a" stroke-opacity="0.45" stroke-width="5"/>
+  <!-- scharnieren -->
+  <rect x="58" y="138" width="26" height="56" rx="9" fill="url(#brass)"/>
+  <rect x="58" y="302" width="26" height="56" rx="9" fill="url(#brass)"/>
+  <!-- hendel -->
+  <rect x="376" y="204" width="16" height="90" rx="8" fill="url(#brass)"/>
+  <!-- pootjes -->
+  <rect x="112" y="414" width="48" height="26" rx="8" fill="url(#brass)"/>
+  <rect x="352" y="414" width="48" height="26" rx="8" fill="url(#brass)"/>
+  <!-- wiel -->
+  <circle cx="240" cy="249" r="92" fill="none" stroke="url(#brass)" stroke-width="12"/>
+  <g transform="translate(-16 0)" stroke="url(#brass)" stroke-width="16" stroke-linecap="round">
+    <line x1="256" y1="249" x2="256.0" y2="175.0"/>
+    <line x1="256" y1="249" x2="191.9" y2="286.0"/>
+    <line x1="256" y1="249" x2="320.1" y2="286.0"/>
+  </g>
+  <g transform="translate(-16 0)">
+  <circle cx="256.0" cy="175.0" r="15" fill="url(#brass)"/>
+  <circle cx="191.9" cy="286.0" r="15" fill="url(#brass)"/>
+  <circle cx="320.1" cy="286.0" r="15" fill="url(#brass)"/>
+  <circle cx="256" cy="249" r="28" fill="url(#brass)"/>
+  <circle cx="256" cy="249" r="11" fill="#151a22"/>
+  </g>
+</svg>
