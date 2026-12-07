@@ -1,4 +1,4 @@
-<!-- fix-18 -->
+<!-- fix-19 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -811,7 +811,7 @@
 <div class="finOverlay" id="finImpOverlay">
   <div class="finCard">
     <h2>Bij- en afschrijvingen inlezen</h2>
-    <p class="hint">Ondersteund: ABN AMRO <b>TXT</b> (.TAB), <b>MT940</b> en <b>Excel</b> (.xls/.xlsx), ING <b>CSV</b>, het maandoverzicht van de ABN AMRO-creditcard (<b>PDF</b> van ICS), en elk ander CSV- of Excel-bestand door eenmalig de kolommen aan te wijzen. Je kunt meerdere bestanden tegelijk kiezen, bijvoorbeeld alle maandoverzichten van een jaar. Het bestand wordt alleen in je browser gelezen; er wordt pas iets (versleuteld) opgeslagen na "Importeren". Transacties die al aanwezig zijn worden overgeslagen.</p>
+    <p class="hint">Ondersteund: ABN AMRO <b>TXT</b> (.TAB), <b>MT940</b> en <b>Excel</b> (.xls/.xlsx), ING <b>CSV</b>, ABN AMRO-<b>rekeningafschriften</b> (PDF, voor periodes ouder dan 18 maanden), het maandoverzicht van de ABN AMRO-creditcard (<b>PDF</b> van ICS), en elk ander CSV- of Excel-bestand door eenmalig de kolommen aan te wijzen. Je kunt meerdere bestanden tegelijk kiezen, bijvoorbeeld alle maandoverzichten van een jaar. Het bestand wordt alleen in je browser gelezen; er wordt pas iets (versleuteld) opgeslagen na "Importeren". Transacties die al aanwezig zijn worden overgeslagen.</p>
     <div class="mapGrid">
       <div><label>Bestand(en)</label><input type="file" id="finImpFile" multiple accept=".tab,.txt,.csv,.sta,.940,.mt940,.xls,.xlsx,.pdf"></div>
       <div><label>Rekening</label><select id="finImpAcc"></select></div>
@@ -1999,9 +1999,12 @@ const NL_MON = { jan:1, feb:2, mrt:3, maa:3, apr:4, mei:5, jun:6, jul:7, aug:8, 
 const NL_MON_FULL = { januari:1, februari:2, maart:3, april:4, mei:5, juni:6, juli:7, augustus:8, september:9, oktober:10, november:11, december:12 };
 
 // Tekstregels opbouwen uit een PDF (items per pagina gegroepeerd op hoogte)
-async function pdfLines(file){
+async function openPdf(file){
   await loadPdfjs();
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  return pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+}
+
+async function pdfLines(pdf){
   const lines = [];
   for (let p = 1; p <= pdf.numPages; p++){
     const tc = await (await pdf.getPage(p)).getTextContent();
@@ -2052,19 +2055,121 @@ function parseIcsLines(lines){
 }
 
 async function parsePdfFile(file){
-  const lines = await pdfLines(file);
+  const pdf = await openPdf(file);
+  const lines = await pdfLines(pdf);
   const all = lines.join('\n');
-  if (!/International Card Services|icscards/i.test(all)){
-    throw new Error(`"${file.name}": deze PDF wordt niet herkend. Alleen creditcardoverzichten van ICS worden ondersteund.`);
+  if (/International Card Services|icscards/i.test(all)){
+    return { format: 'ics-pdf', parsed: parseIcsLines(lines) };
   }
-  return parseIcsLines(lines);
+  if (/Rekeningafschrift/i.test(all) && /ABN AMRO/i.test(all) && /Boekdatum/.test(all)){
+    const r = parseAbnPdfPages(await pdfItems(pdf));
+    const af = r.txs.filter(t => t.amount < 0).reduce((s, t) => s - t.amount, 0);
+    const bij = r.txs.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+    const check = r.totals ? { file: file.name, ok: Math.abs(af - r.totals.af) < 0.01 && Math.abs(bij - r.totals.bij) < 0.01,
+                               af, bij, expAf: r.totals.af, expBij: r.totals.bij } : { file: file.name, ok: null, af, bij };
+    return { format: 'abn-pdf', check,
+             parsed: r.txs.map(t => ({ fileAcc: r.iban, date: t.date, amount: t.amount, ...parseAbnDesc(t.raw) })) };
+  }
+  throw new Error(`"${file.name}": deze PDF wordt niet herkend. Ondersteund: ABN AMRO-rekeningafschriften en creditcardoverzichten van ICS.`);
+}
+
+/* ---------- fix-19: ABN AMRO-rekeningafschrift (PDF) via tekstposities ---------- */
+async function pdfItems(pdf){
+  const pages = [];
+  for (let p = 1; p <= pdf.numPages; p++){
+    const tc = await (await pdf.getPage(p)).getTextContent();
+    pages.push(tc.items
+      .filter(it => it.str && it.str.trim() && Math.abs(it.transform[1]) < 0.01 && Math.abs(it.transform[2]) < 0.01) // geen gedraaide marge-tekst
+      .map(it => ({ x: it.transform[4], y: it.transform[5], w: it.width, s: it.str })));
+  }
+  return pages;
+}
+
+function pdfRows(items){
+  const rows = [];
+  for (const it of items){
+    let r = rows.find(r => Math.abs(r.y - it.y) < 2.5);
+    if (!r){ r = { y: it.y, items: [] }; rows.push(r); }
+    r.items.push(it);
+  }
+  rows.sort((a, b) => b.y - a.y);
+  rows.forEach(r => r.items.sort((a, b) => a.x - b.x));
+  return rows;
+}
+
+const ABN_LABELS = /^(Incassant|Naam|Machtiging|Omschrijving|IBAN|BIC|Kenmerk|Betalingskenm\.?|Voor|Valutadatum|Koers|Land|Ref|Transactie|Term|Pasnr|NR):/;
+const AMT_RE = /^\d{1,3}(\.\d{3})*,\d{2}$/;
+const nlNum = v => parseFloat(v.replace(/\./g, '').replace(',', '.'));
+
+function parseAbnPdfPages(pages){
+  const all = pages.flat().map(i => i.s).join(' ');
+  const ibanM = all.match(/\b(NL\d{2}ABNA\d{10})\b/);
+  const datM = all.match(/Datum afschrift[\s\S]*?(\d{2})-(\d{2})-(\d{4})/);
+  if (!datM) throw new Error('Datum van het afschrift niet gevonden.');
+  const stMonth = +datM[2], stYear = +datM[3];
+  const txs = [];
+  let cur = null, totals = null;
+  pages.forEach((items, pi) => {
+    const rows = pdfRows(items);
+    // totalen staan op pagina 1 onder "Totaal afgeschreven / Totaal bijgeschreven"
+    if (pi === 0){
+      const ti = rows.findIndex(r => r.items.some(i => /Totaal afgeschreven/.test(i.s)));
+      if (ti >= 0 && rows[ti + 1]){
+        // waarden: vorig saldo, nieuw saldo, totaal af, totaal bij (laatste twee zijn de totalen)
+        const nums = (rows[ti + 1].items.map(i => i.s).join(' ').match(/\d{1,3}(?:\.\d{3})*,\d{2}/g) || []);
+        if (nums.length >= 2) totals = { af: nlNum(nums[nums.length - 2]), bij: nlNum(nums[nums.length - 1]) };
+      }
+    }
+    const hdr = rows.find(r => r.items.some(i => /^Boekdatum/.test(i.s.trim())));
+    if (!hdr) return;
+    const xDate = hdr.items.find(i => /^Boekdatum/.test(i.s.trim())).x;
+    const omsIt = hdr.items.find(i => /^Omschrijving/.test(i.s.trim()));
+    const afIt = hdr.items.find(i => /Bedrag af/.test(i.s));
+    const bijIt = hdr.items.find(i => /Bedrag bij/.test(i.s));
+    if (!omsIt || !afIt || !bijIt) return;
+    const xOms = omsIt.x, xAf = afIt.x;
+    const xMid = (afIt.x + afIt.w + bijIt.x) / 2;   // grens tussen kolom af en bij
+    for (const r of rows){
+      if (r.y >= hdr.y) continue;                     // paginakop
+      const its = r.items.filter(i => i.x >= xDate - 4);
+      if (!its.length) continue;
+      const first = its[0];
+      const dm = first.s.trim().match(/^(\d{2})-(\d{2})$/);
+      const amtIt = its.find(i => AMT_RE.test(i.s.trim()) && i.x > xOms + 100);
+      if (dm && Math.abs(first.x - xDate) < 15 && amtIt){
+        const amt = nlNum(amtIt.s.trim());
+        const mon = +dm[2];
+        const year = mon > stMonth ? stYear - 1 : stYear;   // bv. december-boeking op januari-afschrift
+        cur = { date: `${year}-${dm[2]}-${dm[1]}`, amount: amtIt.x + amtIt.w / 2 > xMid ? amt : -amt,
+                lines: [its.filter(i => i !== first && i !== amtIt && i.x < xAf - 10).map(i => i.s.trim()).join(' ')] };
+        txs.push(cur);
+        continue;
+      }
+      if (!cur) continue;
+      const line = its.filter(i => i.x >= xOms - 6 && i.x < xAf - 10).map(i => i.s.trim()).join(' ').trim();
+      if (line && line !== 'DIG') cur.lines.push(line);
+    }
+  });
+  // regels samenvoegen; ABN breekt omschrijvingen op een vaste breedte af, ook midden in een woord
+  for (const t of txs){
+    let d = '';
+    t.lines.forEach((l, i) => {
+      if (i === 0){ d = l; return; }
+      const prev = t.lines[i - 1];
+      const midWord = i > 1 && prev.length >= 31 && !ABN_LABELS.test(l) && !(/[a-z]$/.test(prev) && /^[A-Z]/.test(l));
+      d += midWord ? l : ' ' + l;
+    });
+    t.raw = d;
+    delete t.lines;
+  }
+  return { iban: ibanM ? ibanM[1] : '', txs, totals };
 }
 
 /* ---------- Eén bestand herkennen ---------- */
 async function parseOneFile(file){
   const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
   if (/\.pdf$/i.test(file.name) || String.fromCharCode(...head) === '%PDF-'){
-    return { format: 'ics-pdf', parsed: await parsePdfFile(file) };
+    return await parsePdfFile(file);
   }
   if (isExcelFile(file, head)){
     const rows = await readExcelRows(file);
@@ -2111,6 +2216,7 @@ async function impReadFile(){
     }
     const formats = [...new Set(results.map(r => r.format))];
     imp = { format: formats.length === 1 ? formats[0] : 'mixed', formats, fileCount: files.length,
+            checks: results.filter(r => r.check).map(r => r.check),
             parsed: results.flatMap((r, fi) => r.parsed.map(t => ({ ...t, _f: fi }))) };
     impResolve();
   }catch(e){
@@ -2222,7 +2328,7 @@ async function txId(accId, t, n){
   return [...new Uint8Array(h)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-const FMT_LABELS = { 'abn-tab':'ABN AMRO TXT', mt940:'MT940', 'ing-csv':'ING CSV', csv:'CSV (eigen koppeling)', 'abn-xls':'ABN AMRO Excel', xlsx:'Excel', 'ics-pdf':'Creditcard PDF' };
+const FMT_LABELS = { 'abn-pdf':'ABN AMRO afschrift (PDF)', 'abn-tab':'ABN AMRO TXT', mt940:'MT940', 'ing-csv':'ING CSV', csv:'CSV (eigen koppeling)', 'abn-xls':'ABN AMRO Excel', xlsx:'Excel', 'ics-pdf':'Creditcard PDF' };
 function fmtLabels(){
   const list = (imp.formats || [imp.format]).map(f => FMT_LABELS[f] || f).join(', ');
   return imp.fileCount > 1 ? `${list} (${imp.fileCount} bestanden)` : list;
@@ -2244,6 +2350,23 @@ async function impPreview(){
     seen[batchKey] = true;
     items.push({ accId, dup, tx: { id, date: t.date, amount: Math.round(t.amount * 100) / 100, name: t.name || '', iban: t.iban || '', desc: t.desc || '', src: imp.format } });
   }
+  // fix-19: dezelfde transactie uit een ander bestandstype (bv. eerder via TXT, nu via PDF)
+  // herkennen aan tegenpartij + bedrag + datum (max. 3 dagen verschil)
+  const pool = {};
+  for (const i of items){
+    if (i.dup || i.accId.startsWith('__new') || !finTx[i.accId]) continue;
+    if (!pool[i.accId]){
+      pool[i.accId] = {};
+      for (const t of finTx[i.accId].values()){
+        const k = cpKey(t) + '|' + t.amount.toFixed(2);
+        (pool[i.accId][k] = pool[i.accId][k] || []).push(t);
+      }
+    }
+    const cands = pool[i.accId][cpKey(i.tx) + '|' + i.tx.amount.toFixed(2)] || [];
+    const day = d => Date.parse(d) / 86400000;
+    const hit = cands.findIndex(t => t.src !== i.tx.src && Math.abs(day(t.date) - day(i.tx.date)) <= 3);
+    if (hit >= 0){ i.dup = true; cands.splice(hit, 1); }
+  }
   imp.items = items;
   const fresh = items.filter(i => !i.dup);
   const dates = items.map(i => i.tx.date).sort();
@@ -2261,6 +2384,11 @@ async function impPreview(){
       <div class="finTotal"><div class="lbl">Nieuw bij / af</div><div class="val" style="font-size:0.9rem;"><span class="amt-pos">${eur(bij)}</span> / ${eur(Math.abs(af))}</div></div>
     </div>
     ${imp.invalid ? `<p class="finErr">${imp.invalid} regel(s) zonder geldige datum of bedrag worden overgeslagen.</p>` : ''}
+    ${(imp.checks || []).map(c => c.ok === true
+      ? `<p class="finNote" style="margin:4px 0;">✓ ${escapeHtml(c.file)}: totalen kloppen met het afschrift (af ${eur(c.expAf)}, bij ${eur(c.expBij)}).</p>`
+      : c.ok === false
+        ? `<p class="finErr">⚠ ${escapeHtml(c.file)}: ingelezen af ${eur(c.af)} / bij ${eur(c.bij)}, maar het afschrift zegt af ${eur(c.expAf)} / bij ${eur(c.expBij)}. Er is mogelijk iets niet goed gelezen; stuur dit afschrift even door.</p>`
+        : `<p class="finNote" style="margin:4px 0;">${escapeHtml(c.file)}: totalen van het afschrift niet gevonden, controle niet mogelijk.</p>`).join('')}
     <div class="tableWrap" style="max-height:420px; overflow-y:auto;"><table class="finTable">
       <thead><tr><th>Datum</th><th>Rekening</th><th>Tegenpartij</th><th>Omschrijving</th><th class="num">Bedrag</th></tr></thead>
       <tbody>${fresh.slice(0, LIMIT).map(i => `<tr>
