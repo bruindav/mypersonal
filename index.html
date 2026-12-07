@@ -1,4 +1,4 @@
-<!-- fix-12 -->
+<!-- fix-13 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -236,6 +236,30 @@
     .finTable.cards td[data-label]::before{ content:attr(data-label); display:block; font-size:0.7rem; color:var(--text-muted); }
     .finTable.cards select.catSel{ max-width:none; width:100%; padding:7px 8px; font-size:0.86rem; }
     .finTable.cards input[type=text], .finTable.cards td select{ width:100%; font-size:0.92rem; padding:8px 10px; }
+  }
+
+  /* ---- Jaaroverzicht (fix-13) ---- */
+  #finSubnav{ display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:22px; }
+  #finSubnav button{ background:none; border:none; color:var(--text-muted); padding:9px 14px; font-size:0.92rem; border-bottom:2px solid transparent; }
+  #finSubnav button.active{ color:var(--text); border-bottom-color:var(--brass); }
+  .ovH3{ font-size:1rem; margin:26px 0 10px; }
+  .ovLegend{ display:flex; gap:16px; flex-wrap:wrap; font-size:0.82rem; color:var(--text); margin-bottom:6px; }
+  .ovLegend i, .ovTip i{ display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; }
+  .ovChart{ position:relative; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:8px 6px 2px; }
+  .ovChart svg{ width:100%; height:auto; display:block; }
+  .ovAx{ fill:var(--text-muted); font-size:11px; font-family:inherit; }
+  .ovHit{ cursor:pointer; }
+  .ovHit.hl{ fill:rgba(255,255,255,0.05); }
+  .ovTip{ display:none; position:absolute; pointer-events:none; background:var(--panel-raised); border:1px solid var(--line);
+    border-radius:var(--radius); padding:8px 10px; font-size:0.8rem; line-height:1.6; white-space:nowrap; box-shadow:0 4px 14px rgba(0,0,0,0.4); }
+  .ovCatRow{ cursor:pointer; }
+  .ovCatRow:hover td{ background:var(--panel-raised); }
+  @media (max-width:700px){
+    .ovAx{ font-size:12px; }
+    .ovTip{ position:static; margin:6px 2px 4px; box-shadow:none; white-space:normal; }
+    header.topbar{ flex-wrap:wrap; gap:10px; align-items:center; }
+    header.topbar h1{ font-size:1.3rem; }
+    #changePassBtn, #lockBtn{ padding:5px 9px; font-size:0.76rem; }
   }
 
   /* ---- Hoofdwachtwoord wijzigen (fix-4) ---- */
@@ -610,7 +634,25 @@
 
   <!-- ============ FINANCIËN (fix-5) ============ -->
   <div id="finView">
-    <div class="finSection">
+    <nav id="finSubnav">
+      <button data-fsec="ov" class="active">Overzicht</button>
+      <button data-fsec="tx">Transacties</button>
+      <button data-fsec="acc">Rekeningen</button>
+    </nav>
+
+    <div class="finSection" id="finSec_ov">
+      <div class="finHead">
+        <h2>Jaaroverzicht</h2>
+        <div class="btns"><button class="btn-small" id="ovExport">Exporteer naar Excel</button></div>
+      </div>
+      <div class="finFilters">
+        <select id="ovYear"></select>
+        <select id="ovAcc"></select>
+      </div>
+      <div id="ovBody"></div>
+    </div>
+
+    <div class="finSection" id="finSec_acc" style="display:none;">
       <div class="finHead">
         <h2>Rekeningen</h2>
         <div class="btns">
@@ -621,7 +663,7 @@
       <div id="finAccounts"></div>
     </div>
 
-    <div class="finSection">
+    <div class="finSection" id="finSec_tx" style="display:none;">
       <div class="finHead"><h2>Transacties</h2>
         <div class="btns"><button class="btn-small" id="finCatBtn">Categorieën &amp; regels</button></div>
       </div>
@@ -1500,7 +1542,9 @@ function renderFin(){
   renderFinAccounts();
   renderFinFilters();
   renderCatFilter(); // fix-10
-  renderFinTx();
+  // fix-13: subtabbladen; zonder transacties eerst naar Rekeningen
+  if (!allTx().length && finSec === 'ov') finSec = 'acc';
+  showFinSec(finSec);
 }
 
 function renderFinAccounts(){
@@ -2693,6 +2737,338 @@ document.getElementById('finCatSave').addEventListener('click', async () => {
     renderCatFilter();
     renderFinTx();
   }catch(e){ console.error(e); errEl.textContent = 'Opslaan mislukt.'; }
+});
+
+/* =========================================================
+   JAAROVERZICHT (fix-13)
+   ========================================================= */
+
+const OV_COL = { inc:'#338ced', fix:'#e76624', var:'#00a888' }; // gevalideerd op donkere achtergrond
+const MON_SHORT = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+let finSec = 'ov';
+
+function showFinSec(sec){
+  finSec = sec;
+  ['ov', 'tx', 'acc'].forEach(s => {
+    document.getElementById('finSec_' + s).style.display = s === sec ? 'block' : 'none';
+  });
+  document.querySelectorAll('#finSubnav button').forEach(b => b.classList.toggle('active', b.dataset.fsec === sec));
+  if (sec === 'ov') renderOverview();
+  if (sec === 'tx') renderFinTx();
+}
+document.querySelectorAll('#finSubnav button').forEach(b => b.addEventListener('click', () => showFinSec(b.dataset.fsec)));
+
+// Eén transactie indelen: eigen overboeking, categorie, soort, vast, bedrag in de "stroomrichting"
+function classify(t){
+  if (isOwnTransfer(t)) return { own: true };
+  const cat = catOf(t);
+  const c = cat && catById(cat);
+  const fixed = fixedOf(t, cat);
+  if (c && c.soort === 'neutraal') return { cat, soort: 'neutraal', fixed, v: -t.amount };
+  const soort = c ? c.soort : (t.amount > 0 ? 'in' : 'uit');
+  return { cat, soort, fixed, v: soort === 'in' ? t.amount : -t.amount };
+}
+
+function aggregate(year, acc){
+  const months = Array.from({ length: 12 }, () => ({ inV:0, inVar:0, uitV:0, uitVar:0, sparen:0 }));
+  const cats = {};       // key -> { vast, variabel, n }
+  const covered = new Set();
+  const fixedCp = {};    // vaste lasten per tegenpartij
+  const rows = [];
+  let has = false;
+  for (const t of allTx()){
+    if (!t.date.startsWith(year) || (acc && t.accId !== acc)) continue;
+    has = true;
+    const m = +t.date.slice(5, 7) - 1;
+    covered.add(m);
+    const k = classify(t);
+    rows.push({ t, k });
+    if (k.own) continue;
+    if (k.soort === 'neutraal'){
+      months[m].sparen += k.v;
+    } else {
+      months[m][(k.soort === 'in' ? 'in' : 'uit') + (k.fixed ? 'V' : 'Var')] += k.v;
+    }
+    const key = k.cat || (k.soort === 'in' ? '__none_in' : '__none_uit');
+    const c = cats[key] = cats[key] || { vast: 0, variabel: 0, n: 0, soort: k.soort };
+    c[k.fixed ? 'vast' : 'variabel'] += k.v; c.n++;
+    if (k.fixed && k.soort === 'uit'){
+      const cp = cpKey(t);
+      const f = fixedCp[cp] = fixedCp[cp] || { name: t.name || t.desc, cat: k.cat, amts: [], months: new Set(), sum: 0 };
+      f.amts.push(k.v); f.months.add(m); f.sum += k.v;
+    }
+  }
+  const tot = months.reduce((a, m) => {
+    for (const x in m) a[x] += m[x];
+    return a;
+  }, { inV:0, inVar:0, uitV:0, uitVar:0, sparen:0 });
+  return { has, months, cats, covered, fixedCp, rows, tot };
+}
+
+function renderOvFilters(){
+  const accSel = document.getElementById('ovAcc'), yearSel = document.getElementById('ovYear');
+  const keepA = accSel.value, keepY = yearSel.value;
+  accSel.innerHTML = '<option value="">Alle rekeningen</option>' + finAccounts.map(a => `<option value="${a.id}">${escapeHtml(a.naam)}</option>`).join('');
+  const years = [...new Set(allTx().map(t => t.date.slice(0, 4)))].sort().reverse();
+  yearSel.innerHTML = years.map(y => `<option>${y}</option>`).join('');
+  if ([...accSel.options].some(o => o.value === keepA)) accSel.value = keepA;
+  yearSel.value = years.includes(keepY) ? keepY : (years[0] || '');
+}
+['ovAcc', 'ovYear'].forEach(id => document.getElementById(id).addEventListener('change', renderOverview));
+
+function pctDelta(cur, prev){
+  if (!prev) return '';
+  const d = cur - prev, p = d / Math.abs(prev) * 100;
+  return `${d >= 0 ? '+' : ''}${eur(d)} (${d >= 0 ? '+' : ''}${p.toFixed(0)}%)`;
+}
+
+function renderOverview(){
+  if (!finSettings) return;
+  recurringCache = null;
+  renderOvFilters();
+  const el = document.getElementById('ovBody');
+  const year = document.getElementById('ovYear').value;
+  const acc = document.getElementById('ovAcc').value;
+  if (!year){
+    el.innerHTML = '<div class="empty">Nog geen transacties. Lees eerst bij "Rekeningen" een bestand in.</div>';
+    return;
+  }
+  const cur = aggregate(year, acc);
+  const prevY = String(+year - 1);
+  const prev = aggregate(prevY, acc);
+  const nMon = cur.covered.size || 1;
+  const inT = cur.tot.inV + cur.tot.inVar, uitT = cur.tot.uitV + cur.tot.uitVar;
+  const pIn = prev.tot.inV + prev.tot.inVar, pUit = prev.tot.uitV + prev.tot.uitVar;
+  const coveredList = [...cur.covered].sort((a, b) => a - b);
+  const monthsNote = cur.covered.size === 12 ? 'hele jaar' :
+    `${cur.covered.size} maand(en): ${MON_SHORT[coveredList[0]]} – ${MON_SHORT[coveredList[coveredList.length - 1]]}`;
+  const vs = prev.has ? `<div class="lbl">t.o.v. ${prevY}: ` : '';
+
+  // --- Kerncijfers ---
+  const kpi = `<div class="finTotals">
+    <div class="finTotal"><div class="lbl">Inkomsten</div><div class="val amt-pos">${eur(inT)}</div>
+      <div class="lbl">vast ${eur(cur.tot.inV)} · variabel ${eur(cur.tot.inVar)}</div>${prev.has ? vs + pctDelta(inT, pIn) + '</div>' : ''}</div>
+    <div class="finTotal"><div class="lbl">Uitgaven</div><div class="val">${eur(uitT)}</div>
+      <div class="lbl">vast ${eur(cur.tot.uitV)} · variabel ${eur(cur.tot.uitVar)}</div>${prev.has ? vs + pctDelta(uitT, pUit) + '</div>' : ''}</div>
+    <div class="finTotal"><div class="lbl">Resultaat</div><div class="val">${eur(inT - uitT)}</div>
+      <div class="lbl">gem. ${eur((inT - uitT) / nMon)} per maand</div></div>
+    <div class="finTotal"><div class="lbl">Vaste lasten per maand</div><div class="val">${eur(cur.tot.uitV / nMon)}</div>
+      <div class="lbl">variabel gem. ${eur(cur.tot.uitVar / nMon)} p/m</div></div>
+    <div class="finTotal"><div class="lbl">Gespaard / belegd (netto)</div><div class="val">${eur(cur.tot.sparen)}</div></div>
+  </div>
+  <p class="finNote" style="margin:-4px 0 14px;">Periode met gegevens: ${monthsNote}. Gemiddelden zijn over die maanden berekend. Eigen overboekingen tellen niet mee.</p>`;
+
+  // --- Categorieën ---
+  const catRows = (soort) => {
+    const keys = Object.keys(cur.cats).filter(k => cur.cats[k].soort === soort)
+      .sort((a, b) => (cur.cats[b].vast + cur.cats[b].variabel) - (cur.cats[a].vast + cur.cats[a].variabel));
+    return keys.map(k => {
+      const c = cur.cats[k], p = prev.cats[k];
+      const tot = c.vast + c.variabel, ptot = p ? p.vast + p.variabel : null;
+      const naam = k.startsWith('__none') ? 'Nog te categoriseren' : (catById(k) || { naam: '?' }).naam;
+      return `<tr class="ovCatRow" data-ovcat="${k.startsWith('__none') ? '__none' : k}" title="Toon transacties">
+        <td class="full"><b>${escapeHtml(naam)}</b> <span class="finNote">${c.n}×</span></td>
+        <td class="num" data-label="Vast">${c.vast ? eur(c.vast) : '—'}</td>
+        <td class="num" data-label="Variabel">${c.variabel ? eur(c.variabel) : '—'}</td>
+        <td class="num" data-label="Totaal"><b>${eur(tot)}</b></td>
+        <td class="num" data-label="Gem. per maand">${eur(tot / nMon)}</td>
+        ${prev.has ? `<td class="num" data-label="${prevY}">${ptot !== null ? eur(ptot) : '—'}</td>
+        <td class="num" data-label="Verschil">${ptot !== null ? pctDelta(tot, ptot) : '—'}</td>` : ''}
+      </tr>`;
+    }).join('');
+  };
+  const head = `<thead><tr><th>Categorie</th><th class="num">Vast</th><th class="num">Variabel</th><th class="num">Totaal</th><th class="num">Gem. p/m</th>${prev.has ? `<th class="num">${prevY}</th><th class="num">Verschil</th>` : ''}</tr></thead>`;
+  const catSection = (title, soort) => {
+    const body = catRows(soort);
+    return body ? `<h3 class="ovH3">${title}</h3><div class="tableWrap cardsWrap"><table class="finTable cards">${head}<tbody>${body}</tbody></table></div>` : '';
+  };
+
+  // --- Vaste lasten ---
+  const fixedList = Object.values(cur.fixedCp).sort((a, b) => b.sum - a.sum);
+  const freq = f => {
+    const n = f.amts.length;
+    if (n === 1) return 'eenmalig / jaarlijks';
+    if (f.months.size >= Math.max(nMon - 1, 2) && n <= f.months.size * 1.5) return 'maandelijks';
+    if (n >= 3 && n <= 5 && f.months.size === n) return 'per kwartaal';
+    return `${n}× in deze periode`;
+  };
+  const median = a => { const s = [...a].sort((x, y) => x - y); const h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+  const fixedTotal = fixedList.reduce((s, f) => s + f.sum, 0);
+  const fixedHtml = fixedList.length ? `<h3 class="ovH3">Vaste lasten (${fixedList.length}) – ${eur(fixedTotal)} in deze periode, gem. ${eur(fixedTotal / nMon)} per maand</h3>
+    <div class="tableWrap cardsWrap"><table class="finTable cards">
+      <thead><tr><th>Tegenpartij</th><th>Categorie</th><th>Frequentie</th><th class="num">Gebruikelijk bedrag</th><th class="num">Totaal</th></tr></thead>
+      <tbody>${fixedList.map(f => `<tr>
+        <td class="full"><b>${escapeHtml(f.name)}</b></td>
+        <td data-label="Categorie">${escapeHtml(f.cat ? (catById(f.cat) || {}).naam || '' : 'Nog te categoriseren')}</td>
+        <td data-label="Frequentie">${freq(f)}</td>
+        <td class="num" data-label="Gebruikelijk bedrag">${eur(median(f.amts))}</td>
+        <td class="num" data-label="Totaal"><b>${eur(f.sum)}</b></td></tr>`).join('')}</tbody></table></div>` : '';
+
+  el.innerHTML = kpi + `
+    <h3 class="ovH3">Per maand</h3>
+    <div class="ovLegend">
+      <span><i style="background:${OV_COL.inc}"></i>Inkomsten</span>
+      <span><i style="background:${OV_COL.fix}"></i>Uitgaven vast</span>
+      <span><i style="background:${OV_COL.var}"></i>Uitgaven variabel</span>
+    </div>
+    <div class="ovChart" id="ovChart">${monthChart(cur.months, cur.covered)}<div class="ovTip" id="ovTip"></div></div>
+    <details class="finHelp" style="margin-top:8px;"><summary>Toon als tabel</summary>${monthTable(cur.months, cur.covered)}</details>
+    ${catSection('Inkomsten per categorie', 'in')}
+    ${catSection('Uitgaven per categorie', 'uit')}
+    ${catSection('Sparen & beleggen', 'neutraal')}
+    ${fixedHtml}`;
+
+  // interactie
+  const tip = document.getElementById('ovTip');
+  el.querySelectorAll('.ovHit').forEach(r => {
+    const show = () => {
+      const m = cur.months[+r.dataset.m];
+      const res = m.inV + m.inVar - m.uitV - m.uitVar;
+      tip.innerHTML = `<b>${MONTHS[+r.dataset.m]} ${year}</b><br>
+        <i style="background:${OV_COL.inc}"></i>Inkomsten ${eur(m.inV + m.inVar)}<br>
+        <i style="background:${OV_COL.fix}"></i>Uitgaven vast ${eur(m.uitV)}<br>
+        <i style="background:${OV_COL.var}"></i>Uitgaven variabel ${eur(m.uitVar)}<br>
+        Resultaat ${eur(res)}`;
+      const box = document.getElementById('ovChart').getBoundingClientRect();
+      const rb = r.getBoundingClientRect();
+      tip.style.display = 'block';
+      let left = rb.left - box.left + rb.width / 2 - tip.offsetWidth / 2;
+      left = Math.max(0, Math.min(left, box.width - tip.offsetWidth));
+      tip.style.left = left + 'px';
+      tip.style.top = '4px';
+      el.querySelectorAll('.ovHit').forEach(x => x.classList.toggle('hl', x === r));
+    };
+    r.addEventListener('mouseenter', show);
+    r.addEventListener('click', show);
+  });
+  document.getElementById('ovChart').addEventListener('mouseleave', () => {
+    tip.style.display = 'none';
+    el.querySelectorAll('.ovHit').forEach(x => x.classList.remove('hl'));
+  });
+  el.querySelectorAll('[data-ovcat]').forEach(r => r.addEventListener('click', () => {
+    document.getElementById('finFAcc').value = acc;
+    document.getElementById('finFYear').value = year;
+    document.getElementById('finFMonth').value = '';
+    document.getElementById('finFCat').value = r.dataset.ovcat;
+    document.getElementById('finFSearch').value = '';
+    showFinSec('tx');
+    document.getElementById('finSec_tx').scrollIntoView({ behavior: 'smooth' });
+  }));
+}
+
+// Pad met afgeronde bovenhoeken (onderkant vlak op de basislijn)
+function barPath(x, y, w, h, r){
+  if (h <= 0) return '';
+  r = Math.min(r, h, w / 2);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+
+function niceMax(v){
+  if (v <= 0) return 100;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const s of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (s * p >= v) return s * p;
+  return 10 * p;
+}
+
+function monthChart(months, covered){
+  const narrow = window.innerWidth < 700;   // smal scherm: hogere grafiek
+  const W = narrow ? 420 : 760, H = narrow ? 300 : 260, L = narrow ? 44 : 52, R = 6, T = 14, B = 26;
+  const pw = W - L - R, ph = H - T - B;
+  const max = niceMax(Math.max(...months.map(m => Math.max(m.inV + m.inVar, m.uitV + m.uitVar, 0))));
+  const y = v => T + ph - (Math.max(v, 0) / max) * ph;
+  const gw = pw / 12, bw = Math.min(18, (gw - (narrow ? 4 : 10)) / 2);
+  const fmtK = v => v >= 1000 ? `€${(v / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 2 })}k` : `€${Math.round(v)}`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Inkomsten en uitgaven per maand">`;
+  for (let i = 0; i <= 4; i++){
+    const v = max * i / 4, yy = y(v);
+    svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-width="1"/>`;
+    svg += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end" class="ovAx">${fmtK(v)}</text>`;
+  }
+  months.forEach((m, i) => {
+    const gx = L + i * gw, cx = gx + gw / 2;
+    const inc = Math.max(m.inV + m.inVar, 0), fx = Math.max(m.uitV, 0), vr = Math.max(m.uitVar, 0);
+    const x1 = cx - bw - 1, x2 = cx + 1;
+    // inkomsten
+    svg += `<path d="${barPath(x1, y(inc), bw, T + ph - y(inc), 4)}" fill="${OV_COL.inc}"/>`;
+    // uitgaven: vast onder, variabel erboven met 2px tussenruimte
+    const hF = T + ph - y(fx);
+    const hV = T + ph - y(vr);
+    if (vr > 0){
+      svg += `<path d="${barPath(x2, y(fx) - hV, bw, Math.max(hV - (fx > 0 ? 2 : 0), 0), 4)}" fill="${OV_COL.var}"/>`;
+      if (fx > 0) svg += `<rect x="${x2}" y="${y(fx)}" width="${bw}" height="${hF}" fill="${OV_COL.fix}"/>`;
+    } else if (fx > 0){
+      svg += `<path d="${barPath(x2, y(fx), bw, hF, 4)}" fill="${OV_COL.fix}"/>`;
+    }
+    svg += `<text x="${cx}" y="${H - 8}" text-anchor="middle" class="ovAx" ${covered.has(i) ? '' : 'opacity="0.4"'}>${MON_SHORT[i]}</text>`;
+    svg += `<rect class="ovHit" data-m="${i}" x="${gx}" y="${T}" width="${gw}" height="${ph}" fill="transparent"/>`;
+  });
+  svg += `<line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" stroke="var(--text-muted)" stroke-width="1"/>`;
+  return svg + '</svg>';
+}
+
+function monthTable(months, covered){
+  return `<div class="tableWrap" style="margin-top:8px;"><table class="finTable">
+    <thead><tr><th>Maand</th><th class="num">Inkomsten</th><th class="num">Uitgaven vast</th><th class="num">Uitgaven variabel</th><th class="num">Resultaat</th></tr></thead>
+    <tbody>${months.map((m, i) => covered.has(i) ? `<tr><td>${MONTHS[i]}</td><td class="num">${eur(m.inV + m.inVar)}</td><td class="num">${eur(m.uitV)}</td>
+      <td class="num">${eur(m.uitVar)}</td><td class="num">${eur(m.inV + m.inVar - m.uitV - m.uitVar)}</td></tr>` : '').join('')}</tbody></table></div>`;
+}
+
+// grafiek opnieuw tekenen bij draaien van telefoon / venstergrootte (smal <-> breed)
+let ovNarrow = window.innerWidth < 700, ovResizeT = null;
+window.addEventListener('resize', () => {
+  clearTimeout(ovResizeT);
+  ovResizeT = setTimeout(() => {
+    const n = window.innerWidth < 700;
+    if (n !== ovNarrow && finSec === 'ov' && finLoaded && document.getElementById('finView').style.display === 'block') renderOverview();
+    ovNarrow = n;
+  }, 200);
+});
+
+/* ---------- Export naar Excel ---------- */
+document.getElementById('ovExport').addEventListener('click', async () => {
+  const year = document.getElementById('ovYear').value;
+  const acc = document.getElementById('ovAcc').value;
+  if (!year) return;
+  const btn = document.getElementById('ovExport');
+  btn.disabled = true; btn.textContent = 'Bezig...';
+  try{
+    await loadXlsx();
+    recurringCache = null;
+    const cur = aggregate(year, acc);
+    const nMon = cur.covered.size || 1;
+    const catName = k => k.startsWith('__none') ? 'Nog te categoriseren' : (catById(k) || { naam: '?' }).naam;
+    const r2 = v => Math.round(v * 100) / 100;
+    const soortNL = { in: 'Inkomst', uit: 'Uitgave', neutraal: 'Sparen/beleggen' };
+
+    const sCat = [['Categorie', 'Soort', 'Vast', 'Variabel', 'Totaal', 'Gemiddeld per maand', 'Aantal']]
+      .concat(Object.entries(cur.cats).map(([k, c]) => [catName(k), soortNL[c.soort], r2(c.vast), r2(c.variabel), r2(c.vast + c.variabel), r2((c.vast + c.variabel) / nMon), c.n]));
+    const sMon = [['Maand', 'Inkomsten vast', 'Inkomsten variabel', 'Uitgaven vast', 'Uitgaven variabel', 'Resultaat', 'Gespaard/belegd']]
+      .concat(cur.months.map((m, i) => [MONTHS[i], r2(m.inV), r2(m.inVar), r2(m.uitV), r2(m.uitVar), r2(m.inV + m.inVar - m.uitV - m.uitVar), r2(m.sparen)]));
+    const sFix = [['Tegenpartij', 'Categorie', 'Aantal', 'Totaal']]
+      .concat(Object.values(cur.fixedCp).sort((a, b) => b.sum - a.sum).map(f => [f.name, f.cat ? catName(f.cat) : 'Nog te categoriseren', f.amts.length, r2(f.sum)]));
+    const sTx = [['Datum', 'Rekening', 'Tegenpartij', 'Omschrijving', 'Bedrag', 'Categorie', 'Vast/variabel', 'Eigen overboeking']]
+      .concat(cur.rows.sort((a, b) => a.t.date.localeCompare(b.t.date)).map(({ t, k }) => [
+        t.date, (accById(t.accId) || {}).naam || '', t.name, t.desc, t.amount,
+        k.own ? '' : (k.cat ? catName(k.cat) : 'Nog te categoriseren'),
+        k.own ? '' : (k.fixed ? 'vast' : 'variabel'), k.own ? 'ja' : '']));
+
+    const wb = XLSX.utils.book_new();
+    const add = (rows, name, widths) => {
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = widths.map(w => ({ wch: w }));
+      XLSX.utils.book_append_sheet(wb, ws, name);
+    };
+    add(sCat, 'Per categorie', [30, 16, 12, 12, 12, 20, 8]);
+    add(sMon, 'Per maand', [12, 16, 18, 14, 18, 12, 16]);
+    add(sFix, 'Vaste lasten', [34, 26, 8, 12]);
+    add(sTx, 'Transacties', [11, 22, 30, 50, 11, 26, 13, 16]);
+    const accName = acc ? '-' + ((accById(acc) || {}).naam || 'rekening').replace(/[^\w-]+/g, '_') : '';
+    XLSX.writeFile(wb, `financien-${year}${accName}.xlsx`);
+  }catch(e){
+    console.error(e);
+    setStatus('Exporteren mislukt: ' + (e.message || e));
+  }
+  btn.disabled = false; btn.textContent = 'Exporteer naar Excel';
 });
 </script>
 </body>
