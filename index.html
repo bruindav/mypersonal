@@ -1,4 +1,4 @@
-<!-- fix-8 -->
+<!-- fix-9 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -1380,10 +1380,14 @@ function allTx(){
 /* ---------- Eigen overboekingen herkennen ---------- */
 
 function isOwnTransfer(t){
+  if (t.own === true || t.own === false) return t.own;   // fix-9: handmatige keuze gaat voor
   const acc = accById(t.accId);
   const ownIbans = new Set(finAccounts.map(a => normIban(a.iban)).filter(i => i.length > 8));
   if (t.iban && ownIbans.has(normIban(t.iban))) return true;
   const txt = (t.name + ' ' + t.desc).toLowerCase();
+  // fix-9: verrekening van het creditcardsaldo, ongeacht de soort rekening
+  if (/ge[iï]ncasseerd vorig saldo|vorig saldo ge[iï]ncasseerd/.test(txt)) return true;
+  if (t.src === 'ics-pdf' && t.amount > 0 && /(betaling|incasso|ontvangen|aflossing|dank u|ge[iï]ncasseerd)/.test(txt)) return true;
   const hasCard = finAccounts.some(a => a.type === 'creditcard');
   // Aflossing creditcard vanaf de betaalrekening
   if (hasCard && acc && acc.type !== 'creditcard' && /international card services|\bics\b/.test(txt)) return true;
@@ -1486,19 +1490,45 @@ function renderFinTx(){
   const multiAcc = !acc && finAccounts.length > 1;
   document.getElementById('finTxTable').innerHTML = txs.length === 0
     ? '<tbody><tr><td style="padding:24px; text-align:center; color:var(--text-muted);">Geen transacties voor deze selectie.</td></tr></tbody>'
-    : `<thead><tr><th>Datum</th>${multiAcc ? '<th>Rekening</th>' : ''}<th>Tegenpartij</th><th>Omschrijving</th><th class="num">Bedrag</th></tr></thead>
+    : `<thead><tr><th>Datum</th>${multiAcc ? '<th>Rekening</th>' : ''}<th>Tegenpartij</th><th>Omschrijving</th><th class="num">Bedrag</th><th title="Eigen overboeking: telt niet mee als inkomsten of uitgaven">Eigen</th></tr></thead>
        <tbody>${shown.map(t => `<tr>
          <td class="nowrap">${fmtDate(t.date)}</td>
          ${multiAcc ? `<td class="nowrap">${escapeHtml(accById(t.accId).naam)}</td>` : ''}
          <td>${escapeHtml(t.name || '')}${t._own ? '<span class="tag">eigen overboeking</span>' : ''}</td>
          <td class="desc">${escapeHtml(t.desc || '')}</td>
          <td class="num ${t.amount > 0 ? 'amt-pos' : 'amt-neg'}">${eur(t.amount)}</td>
+         <td style="text-align:center;"><input type="checkbox" data-own="${t.accId}|${t.id}" ${t._own ? 'checked' : ''} title="Eigen overboeking"></td>
        </tr>`).join('')}</tbody>`;
+  document.querySelectorAll('#finTxTable [data-own]').forEach(cb =>
+    cb.addEventListener('change', () => setOwn(cb.dataset.own, cb.checked)));
 
   const notes = [];
   if (own) notes.push(`${own} eigen overboeking(en) tellen niet mee in de totalen.`);
   if (txs.length > LIMIT) notes.push(`Eerste ${LIMIT} van ${txs.length} getoond; verfijn de selectie om meer te zien.`);
   document.getElementById('finTxNote').textContent = notes.join(' ');
+}
+
+// fix-9: eigen overboeking handmatig aan/uit zetten en de maand opnieuw versleuteld opslaan
+async function saveMonth(accId, month){
+  const txs = [...finTx[accId].values()].filter(t => t.date.startsWith(month));
+  const { iv, ct } = await encryptObj({ txs });
+  await FIN_TX.doc(`${accId}_${month}`).set({ accountId: accId, month, iv, ct, updatedAt: Date.now() });
+}
+
+async function setOwn(key, checked){
+  const [accId, id] = key.split('|');
+  const t = finTx[accId] && finTx[accId].get(id);
+  if (!t) return;
+  const prev = t.own;
+  t.own = checked;
+  try{
+    await saveMonth(accId, t.date.slice(0, 7));
+  }catch(e){
+    console.error(e);
+    t.own = prev;
+    setStatus('Opslaan mislukt.');
+  }
+  renderFinTx();
 }
 
 /* ---------- Rekening toevoegen / bewerken / verwijderen ---------- */
