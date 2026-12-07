@@ -1,4 +1,4 @@
-<!-- fix-17 -->
+<!-- fix-18 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -794,6 +794,9 @@
       <select id="finRuleCat"></select>
       <button class="btn-small" id="finRuleAdd">Regel toevoegen</button>
     </div>
+    <h3>Buitenland</h3>
+    <p class="hint" style="margin-bottom:6px;">Pinnen, tanken, boodschappen, horeca en geldopnames in het buitenland krijgen deze categorie (abonnementen en dergelijke van buitenlandse bedrijven niet). Eigen regels en handmatige keuzes gaan altijd voor.</p>
+    <div class="ruleAdd" style="margin-top:0;"><select id="finForeignCat"></select></div>
     <h3>Eigen keuzes vast / variabel</h3>
     <div id="finFixedList"></div>
     <div class="finErr" id="finCatErr"></div>
@@ -2384,9 +2387,9 @@ const DEFAULT_RULES = [
   ['energie',      /greenchoice|eneco|vattenfall|essent|easyenergy|energiedirect|budget energie|vandebron|frank energie|tibber|vitens|evides|oasen|dunea|\bpwn\b|brabant water|waterbedrijf|stedin|liander|enexis/],
   ['gemeente',     /gemeente|belastingsamenwerking|\bbghu\b|waterschap|hoogheemraadschap|cocensus|\bsvhw\b|\bbsgw\b|\bgbt\b/],
   ['verzekering',  /verzeker|centraal beheer|interpolis|nationale.nederlanden|achmea|a\.s\.r|\basr\b|\bohra\b|\bfbto\b|univ[eé]|allianz|zilveren kruis|\bcz\b|\bvgz\b|menzis|\bdsw\b|ditzo|zorg en zekerheid|inshared/],
-  ['abonnement',   /\bkpn\b|ziggo|odido|t-mobile|vodafone|tele2|simyo|youfone|lebara|netflix|spotify|disney|videoland|\bhbo\b|viaplay|apple\.com|google|youtube|anthropic|openai|microsoft|adobe|dropbox|\bnrc\b|volkskrant|telegraaf|dpg media|mediahuis|\bnpo\b|ster\b/],
+  ['abonnement',   /\bkpn\b|ziggo|odido|t-mobile|vodafone|tele2|simyo|youfone|lebara|netflix|spotify|disney|videoland|\bhbo\b|viaplay|apple\.com|google|youtube|anthropic|openai|microsoft|msft|linkedin|icloud|adobe|dropbox|\bnrc\b|volkskrant|telegraaf|dpg media|mediahuis|\bnpo\b|ster\b/],
   ['bankkosten',   /abn amro bank n\.?v|basispakket|ing bank n\.?v|kosten betaalrekening|rabobank.*kosten/],
-  ['boodschappen', /albert heijn|\bah\b|ah to go|jumbo|\blidl\b|\baldi\b|\bplus\b|hoogvliet|\bdirk\b|vomar|\bcoop\b|\bspar\b|ekoplaza|picnic|crisp|\bdeen\b|poiesz|bakker|slager|kaas|groente|markt/],
+  ['boodschappen', /albert heijn|\bah\b|ah to go|jumbo|\blidl\b|\baldi\b|\bplus\b|hoogvliet|\bdirk\b|vomar|\bcoop\b|\bspar\b|ekoplaza|picnic|crisp|\bdeen\b|poiesz|bakker|slager|kaas|groente|markt|carrefour|intermarch|leclerc|auchan|rewe|edeka|kaufland|netto|penny|delhaize|colruyt|mercadona|conad|esselunga|migros|tesco|sainsbury|monoprix|franprix|billa|hofer|spar/],
   ['vervoer',      /ns groep|ns reizigers|\bns\b|ov-chipkaart|translink|\bgvb\b|\bret\b|\bhtm\b|arriva|connexxion|qbuzz|keolis|\bshell\b|\bbp\b|\besso\b|tango|tinq|texaco|totalenergies|\bq8\b|\bgulf\b|\banwb\b|parkeer|q-park|parkmobile|yellowbrick|\brdw\b|kwik.?fit|garage|autoservice|shuttel|swapfiets|\bolaf\b/],
   ['zorg',         /apotheek|huisarts|tandarts|fysio|ziekenhuis|optiek|hans anders|pearle|specsavers|mondzorg|dierenarts/],
   ['horeca',       /restaurant|\bcaf[eé]|eetcafe|brasserie|mcdonald|burger king|\bkfc\b|starbucks|domino|thuisbezorgd|uber.?eats|deliveroo|new york pizza|lunchroom|bistro|pannenkoek|bagels|lunch|grill|sushi|pizzeria/],
@@ -2431,6 +2434,14 @@ function catOf(t){
     if (r.type === 'name' && r.value === key) return r.cat;
     if (r.type === 'contains' && r.value && txt.includes(r.value.toLowerCase())) return r.cat;
   }
+  const def = defaultCat(txt, dir);
+  // fix-18: uitgaven in het buitenland (winkels, tanken, horeca, pinnen) -> vakantie/vrije tijd
+  const fc = foreignTarget();
+  if (fc && dir === 'uit' && (def === null || FOREIGN_OVERRIDE.has(def)) && foreignCountry(t)) return fc;
+  return def;
+}
+
+function defaultCat(txt, dir){
   for (const [cat, re, rdir] of DEFAULT_RULES){
     if (rdir && rdir !== dir) continue;
     const c = catById(cat);
@@ -2439,6 +2450,31 @@ function catOf(t){
     if (!rdir && c.soort !== 'neutraal' && c.soort !== dir) continue;
     if (re.test(txt)) return cat;
   }
+  return null;
+}
+
+/* ---------- fix-18: buitenland herkennen ---------- */
+const FOREIGN_OVERRIDE = new Set(['boodschappen', 'vervoer', 'horeca', 'kleding', 'contant', 'overig_uit']);
+const ISO3 = 'AUT|BEL|BGR|CHE|CYP|CZE|DEU|DNK|ESP|EST|FIN|FRA|GBR|GRC|HRV|HUN|IRL|ISL|ITA|LTU|LUX|LVA|MLT|NOR|POL|PRT|ROU|SVK|SVN|SWE|TUR|USA|CAN|MEX|MAR|EGY|TUN|THA|IDN|VNM|JPN|CHN|AUS|NZL|ZAF|ARE|ISR|CUW|ABW|SXM|BRA|ARG|IND|SGP|MYS|LKA|KEN|TZA|CPV|SRB|MNE|ALB|BIH|MKD';
+const ISO3_END = new RegExp(`\\b(${ISO3})\\s*$`);
+const ISO2_END = /\s(BE|DE|FR|ES|IT|AT|CH|PT|GB|UK|LU|DK|SE|NO|FI|GR|HR|IE|PL|CZ|HU|SI|SK|US|TR)$/;
+const COUNTRY_NAMES = /\b(frankrijk|france|duitsland|deutschland|belgi[eë]|belgique|spanje|espa[nñ]a|itali[eë]|italia|oostenrijk|[oö]sterreich|zwitserland|schweiz|suisse|portugal|griekenland|kroati[eë]|denemarken|zweden|noorwegen|engeland|verenigd koninkrijk|ierland|luxemburg|polen|tsjechi[eë])\b/i;
+const FOREIGN_CUR = /\b(USD|GBP|CHF|SEK|NOK|DKK|PLN|CZK|HUF|TRY|THB|JPY|CAD|AUD|ISK)\b|wisselkoers|\bkoers\s*[:\d]/i;
+
+function foreignTarget(){
+  const v = finSettings.foreignCat === undefined ? 'vrijetijd' : finSettings.foreignCat;
+  return v && catById(v) ? v : null;
+}
+
+// Geeft een landcode (of 'valuta') terug als de transactie in het buitenland lijkt te zijn gedaan
+function foreignCountry(t){
+  const name = t.name || '', desc = t.desc || '', txt = name + ' ' + desc;
+  let m = txt.match(/\bLand:\s*([A-Za-z]{2,3})\b/);
+  if (m){ const c = m[1].toUpperCase(); return (c === 'NL' || c === 'NLD') ? null : c; }
+  if ((m = desc.trim().match(ISO3_END)) || (m = name.trim().match(ISO3_END))) return m[1];
+  if (t.src === 'ing-csv' && (m = name.trim().match(ISO2_END))) return m[1];
+  if ((m = txt.match(COUNTRY_NAMES))) return m[1].replace(/^./, c => c.toUpperCase());
+  if (FOREIGN_CUR.test(txt)) return 'valuta';
   return null;
 }
 
@@ -2556,7 +2592,7 @@ function renderFinTx(){
     return `<tr>
          <td class="nowrap">${fmtDate(t.date)}</td>
          ${multiAcc ? `<td class="nowrap right">${escapeHtml(accById(t.accId).naam)}</td>` : ''}
-         <td class="full"><b class="mOnly">${escapeHtml(t.name || '')}</b><span class="dOnly">${escapeHtml(t.name || '')}</span></td>
+         <td class="full"><b class="mOnly">${escapeHtml(t.name || '')}</b><span class="dOnly">${escapeHtml(t.name || '')}</span>${t.amount < 0 && foreignCountry(t) ? `<span class="tag" title="Lijkt een uitgave in het buitenland">buitenland ${escapeHtml(foreignCountry(t) === 'valuta' ? '(valuta)' : foreignCountry(t))}</span>` : ''}</td>
          <td class="desc full">${escapeHtml(t.desc || '')}</td>
          <td class="full">${t._own ? '<span class="tag" style="margin:0;">eigen overboeking</span>'
              : `<select class="catSel ${t._cat ? '' : 'uncat'}" data-cat="${k}">${catOptions(t._cat, t.amount > 0 ? 'in' : 'uit')}</select>${t.cat ? '<span class="tag" title="Alleen voor deze transactie gekozen">los</span>' : ''}`}</td>
@@ -2738,7 +2774,16 @@ function usageCount(catId){
   return n;
 }
 
+function refreshForeignCat(){
+  const sel = document.getElementById('finForeignCat');
+  const cur = catDraft.foreignCat === undefined ? 'vrijetijd' : catDraft.foreignCat;
+  sel.innerHTML = '<option value="">Niet apart behandelen</option>' +
+    catDraft.categories.filter(c => c.soort === 'uit').map(c => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${escapeHtml(c.naam)}</option>`).join('');
+  sel.onchange = () => { catDraft.foreignCat = sel.value; };
+}
+
 function refreshRuleCat(){
+  refreshForeignCat();
   const sel = document.getElementById('finRuleCat');
   const keep = sel.value;
   sel.innerHTML = catDraft.categories.map(c => `<option value="${c.id}">${escapeHtml(c.naam)}</option>`).join('');
