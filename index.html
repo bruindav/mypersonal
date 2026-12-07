@@ -1,4 +1,4 @@
-<!-- fix-15 -->
+<!-- fix-16 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -265,6 +265,18 @@
     #app nav.tabs button{ margin-right:0; padding:10px 4px; font-size:0.86rem; white-space:nowrap; flex:0 0 auto; }
     #finSubnav button{ padding:9px 10px; }
     #changePassBtn, #lockBtn{ padding:5px 9px; font-size:0.76rem; }
+  }
+
+  /* ---- Sorteren / groeperen (fix-16) ---- */
+  .finTable tr.grpRow td{ background:var(--panel-raised); cursor:pointer; padding:9px 8px; }
+  .finTable tr.grpRow:hover td{ border-color:var(--brass); }
+  .grpHead{ display:flex; justify-content:space-between; gap:12px; align-items:baseline; flex-wrap:wrap; }
+  .grpHead .gn{ font-weight:600; }
+  .grpHead .gm{ color:var(--text-muted); font-size:0.8rem; font-variant-numeric:tabular-nums; }
+  .grpHead .gt{ font-weight:600; font-variant-numeric:tabular-nums; }
+  @media (max-width:700px){
+    .finTable.cards tr.grpRow{ display:block; padding:0; overflow:hidden; border-color:var(--brass); }
+    .finTable.cards tr.grpRow td{ padding:10px 12px; }
   }
 
   /* ---- Hoofdwachtwoord wijzigen (fix-4) ---- */
@@ -677,6 +689,15 @@
         <select id="finFYear"></select>
         <select id="finFMonth"></select>
         <select id="finFCat"></select>
+        <select id="finFSort" title="Sorteren">
+          <option value="date_desc">Sorteren: datum (nieuw → oud)</option>
+          <option value="date_asc">Sorteren: datum (oud → nieuw)</option>
+          <option value="amt_desc">Sorteren: bedrag (groot → klein)</option>
+          <option value="amt_asc">Sorteren: bedrag (klein → groot)</option>
+          <option value="name">Sorteren: naam (A–Z)</option>
+          <option value="grp_name">Groeperen per tegenpartij (A–Z)</option>
+          <option value="grp_total">Groeperen per tegenpartij (grootste totaal)</option>
+        </select>
         <input type="text" id="finFSearch" placeholder="Zoeken op tegenpartij of omschrijving">
       </div>
       <details class="finHelp" id="finHelp">
@@ -1602,7 +1623,7 @@ function renderFinFilters(){
   monSel.value = keep.mon || '';
 }
 
-['finFAcc', 'finFYear', 'finFMonth', 'finFCat'].forEach(id =>
+['finFAcc', 'finFYear', 'finFMonth', 'finFCat', 'finFSort'].forEach(id =>
   document.getElementById(id).addEventListener('change', renderFinTx));
 document.getElementById('finFSearch').addEventListener('input', renderFinTx);
 
@@ -2486,7 +2507,17 @@ function renderFinTx(){
   }
   txs = txs.filter(t => !catF ||
     (catF === '__own' ? t._own : catF === '__none' ? (!t._own && !t._cat) : t._cat === catF));
-  txs.sort((a, b) => b.date.localeCompare(a.date) || a.amount - b.amount);
+  // fix-16: sorteren / groeperen
+  const sortBy = document.getElementById('finFSort').value;
+  const byName = (a, b) => (a.name || a.desc || '').localeCompare(b.name || b.desc || '', 'nl', { sensitivity: 'base' });
+  const sorters = {
+    date_desc: (a, b) => b.date.localeCompare(a.date) || a.amount - b.amount,
+    date_asc:  (a, b) => a.date.localeCompare(b.date) || a.amount - b.amount,
+    amt_desc:  (a, b) => Math.abs(b.amount) - Math.abs(a.amount) || b.date.localeCompare(a.date),
+    amt_asc:   (a, b) => Math.abs(a.amount) - Math.abs(b.amount) || b.date.localeCompare(a.date),
+    name:      (a, b) => byName(a, b) || b.date.localeCompare(a.date)
+  };
+  txs.sort(sorters[sortBy] || sorters.date_desc);
 
   // Totalen: soort volgt de categorie; zonder categorie telt het teken
   const tot = { inV:0, inVar:0, uitV:0, uitVar:0, neutraal:0 };
@@ -2513,14 +2544,11 @@ function renderFinTx(){
   renderTodo();
 
   const LIMIT = 500;
-  const shown = txs.slice(0, LIMIT);
   const multiAcc = !acc && finAccounts.length > 1;
-  document.getElementById('finTxTable').innerHTML = txs.length === 0
-    ? '<tbody><tr><td style="padding:24px; text-align:center; color:var(--text-muted);">Geen transacties voor deze selectie.</td></tr></tbody>'
-    : `<thead><tr><th>Datum</th>${multiAcc ? '<th>Rekening</th>' : ''}<th>Tegenpartij</th><th>Omschrijving</th><th>Categorie</th><th title="Vast of variabel (klik om te wisselen voor deze tegenpartij)">Vast</th><th class="num">Bedrag</th><th title="Eigen overboeking: telt niet mee als inkomsten of uitgaven">Eigen</th></tr></thead>
-       <tbody>${shown.map(t => {
-         const k = `${t.accId}|${t.id}`;
-         return `<tr>
+  const nCols = multiAcc ? 8 : 7;
+  const rowHtml = t => {
+    const k = `${t.accId}|${t.id}`;
+    return `<tr>
          <td class="nowrap">${fmtDate(t.date)}</td>
          ${multiAcc ? `<td class="nowrap right">${escapeHtml(accById(t.accId).naam)}</td>` : ''}
          <td class="full"><b class="mOnly">${escapeHtml(t.name || '')}</b><span class="dOnly">${escapeHtml(t.name || '')}</span></td>
@@ -2530,8 +2558,51 @@ function renderFinTx(){
          <td>${t._own ? '' : `<button class="fixBtn ${t._fixed ? 'on' : ''}" data-fix="${k}" title="${cpKey(t) in finSettings.fixed ? 'Zelf gekozen' : 'Automatisch'}">${t._fixed ? 'Vast' : 'Var.'}${cpKey(t) in finSettings.fixed ? '*' : ''}</button>`}</td>
          <td class="num right ${t.amount > 0 ? 'amt-pos' : 'amt-neg'}"><b>${eur(t.amount)}</b></td>
          <td class="full" style="text-align:center;"><label><input type="checkbox" data-own="${k}" ${t._own ? 'checked' : ''} title="Eigen overboeking"><span class="mOnly"> Eigen overboeking (telt niet mee)</span></label></td>
-       </tr>`; }).join('')}</tbody>`;
+       </tr>`;
+  };
 
+  let body = '', shownCount = 0, groupCount = 0;
+  if (sortBy.startsWith('grp_')){
+    const groups = {};
+    for (const t of txs){   // groeperen per tegenpartij; binnen een groep op datum (nieuw → oud)
+      const g = groups[cpKey(t)] = groups[cpKey(t)] || { key: cpKey(t), name: t.name || t.desc || '(geen naam)', list: [], sum: 0 };
+      g.list.push(t); g.sum += t.amount;
+    }
+    const list = Object.values(groups).sort(sortBy === 'grp_total'
+      ? (a, b) => Math.abs(b.sum) - Math.abs(a.sum)
+      : (a, b) => a.name.localeCompare(b.name, 'nl', { sensitivity: 'base' }));
+    groupCount = list.length;
+    for (const g of list){
+      const open = txOpenGroups.has(g.key);
+      g.list.sort(sorters.date_desc);
+      const n = g.list.length;
+      const avg = n > 1 ? ` · gem. ${eur(g.sum / n)}` : '';
+      body += `<tr class="grpRow" data-grp="${escapeHtml(g.key)}"><td colspan="${nCols}"><div class="grpHead">
+        <span><span class="gn">${open ? '▾' : '▸'} ${escapeHtml(g.name)}</span> <span class="gm">${n}×${avg}</span></span>
+        <span class="gt ${g.sum > 0 ? 'amt-pos' : ''}">${eur(g.sum)}</span></div></td></tr>`;
+      if (open){
+        for (const t of g.list){
+          if (shownCount >= LIMIT) break;
+          body += rowHtml(t); shownCount++;
+        }
+      }
+    }
+  } else {
+    const shown = txs.slice(0, LIMIT);
+    shownCount = shown.length;
+    body = shown.map(rowHtml).join('');
+  }
+
+  document.getElementById('finTxTable').innerHTML = txs.length === 0
+    ? '<tbody><tr><td style="padding:24px; text-align:center; color:var(--text-muted);">Geen transacties voor deze selectie.</td></tr></tbody>'
+    : `<thead><tr><th>Datum</th>${multiAcc ? '<th>Rekening</th>' : ''}<th>Tegenpartij</th><th>Omschrijving</th><th>Categorie</th><th title="Vast of variabel (klik om te wisselen voor deze tegenpartij)">Vast</th><th class="num">Bedrag</th><th title="Eigen overboeking: telt niet mee als inkomsten of uitgaven">Eigen</th></tr></thead>
+       <tbody>${body}</tbody>`;
+
+  document.querySelectorAll('#finTxTable [data-grp]').forEach(r => r.addEventListener('click', () => {
+    const k = r.dataset.grp;
+    if (txOpenGroups.has(k)) txOpenGroups.delete(k); else txOpenGroups.add(k);
+    renderFinTx();
+  }));
   document.querySelectorAll('#finTxTable [data-own]').forEach(cb =>
     cb.addEventListener('change', () => setOwn(cb.dataset.own, cb.checked)));
   document.querySelectorAll('#finTxTable [data-cat]').forEach(sel =>
@@ -2541,7 +2612,8 @@ function renderFinTx(){
 
   const notes = [];
   if (own) notes.push(`${own} eigen overboeking(en) tellen niet mee in de totalen.`);
-  if (txs.length > LIMIT) notes.push(`Eerste ${LIMIT} van ${txs.length} getoond; verfijn de selectie om meer te zien.`);
+  if (sortBy.startsWith('grp_')) notes.push(`${groupCount} tegenpartij(en); tik op een regel om de transacties te tonen.`);
+  else if (txs.length > LIMIT) notes.push(`Eerste ${LIMIT} van ${txs.length} getoond; verfijn de selectie om meer te zien.`);
   notes.push('Vast* = zelf gekozen voor deze tegenpartij.');
   document.getElementById('finTxNote').textContent = notes.join(' ');
 }
@@ -2607,6 +2679,8 @@ function renderTodo(){
   const more = document.getElementById('todoMore');
   if (more) more.addEventListener('click', () => { todoShowAll = true; renderTodo(); });
 }
+
+let txOpenGroups = new Set(); // fix-16: opengeklapte groepen
 
 function txByKey(key){
   const [accId, id] = key.split('|');
