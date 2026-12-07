@@ -1,4 +1,4 @@
-<!-- fix-10 -->
+<!-- fix-11 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -199,6 +199,44 @@
   .finCard h3{ font-size:0.98rem; margin:22px 0 8px; }
   .ruleAdd{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
   .ruleAdd input, .ruleAdd select{ width:auto; flex:1; min-width:180px; padding:7px 10px; font-size:0.86rem; }
+
+  /* ---- Duidelijker categoriseren + mobiel (fix-11) ---- */
+  .finHelp{ background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:10px 14px; margin-bottom:14px; font-size:0.86rem; }
+  .finHelp summary{ cursor:pointer; color:var(--brass); }
+  .finHelp ol{ margin:8px 0 2px; padding-left:20px; color:var(--text-muted); }
+  .finHelp li{ margin-bottom:4px; }
+  .todoBox{ border:1px solid var(--brass); border-radius:var(--radius); background:var(--panel); padding:14px; margin-bottom:16px; }
+  .todoBox h3{ font-size:1rem; margin:0 0 4px; }
+  .todoBox p.sub{ color:var(--text-muted); font-size:0.82rem; margin:0 0 10px; }
+  .todoRow{ display:grid; grid-template-columns:1fr auto 240px; gap:6px 12px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
+  .todoRow .nm{ font-weight:500; word-break:break-word; }
+  .todoRow .ex{ color:var(--text-muted); font-size:0.76rem; word-break:break-word; }
+  .todoRow .am{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; font-size:0.86rem; }
+  .todoRow .am small{ display:block; color:var(--text-muted); font-size:0.72rem; }
+  .todoRow select{ padding:6px 8px; font-size:0.84rem; }
+  .finTotal.click{ cursor:pointer; border-color:var(--brass); }
+  .mOnly{ display:none; }
+  @media (max-width:700px){
+    #app.wide{ padding:20px 12px 60px; }
+    .finTotals{ display:grid; grid-template-columns:1fr 1fr; }
+    .finTotal{ min-width:0; }
+    .finFilters select, .finFilters input{ flex:1 1 45%; min-width:0; }
+    .todoRow{ grid-template-columns:1fr auto; }
+    .todoRow select{ grid-column:1 / -1; }
+    .mOnly{ display:inline; }
+    .dOnly{ display:none; }
+    .tableWrap.cardsWrap{ border:none; background:none; overflow:visible; }
+    .finTable.cards thead{ display:none; }
+    .finTable.cards, .finTable.cards tbody{ display:block; }
+    .finTable.cards tr{ display:grid; grid-template-columns:1fr auto; gap:4px 10px; background:var(--panel);
+      border:1px solid var(--line); border-radius:var(--radius); padding:10px 12px; margin-bottom:8px; }
+    .finTable.cards td{ display:block; border:none; padding:0; max-width:none; text-align:left; white-space:normal; }
+    .finTable.cards td.full{ grid-column:1 / -1; }
+    .finTable.cards td.right{ text-align:right; }
+    .finTable.cards td[data-label]::before{ content:attr(data-label); display:block; font-size:0.7rem; color:var(--text-muted); }
+    .finTable.cards select.catSel{ max-width:none; width:100%; padding:7px 8px; font-size:0.86rem; }
+    .finTable.cards input[type=text], .finTable.cards td select{ width:100%; font-size:0.92rem; padding:8px 10px; }
+  }
 
   /* ---- Hoofdwachtwoord wijzigen (fix-4) ---- */
   #passOverlay{
@@ -594,9 +632,20 @@
         <select id="finFCat"></select>
         <input type="text" id="finFSearch" placeholder="Zoeken op tegenpartij of omschrijving">
       </div>
+      <details class="finHelp" id="finHelp">
+        <summary>Hoe werkt het indelen in categorieën?</summary>
+        <ol>
+          <li><b>Automatisch:</b> bij het tonen krijgt elke transactie een categorie op basis van regels (bv. Albert Heijn → Boodschappen). Je hoeft daarvoor niets te doen.</li>
+          <li><b>Wat niet herkend wordt</b> staat in het blok <b>"Nog te categoriseren"</b>, gegroepeerd per tegenpartij. Kies daar één keer de categorie; die geldt dan voor alle transacties van die tegenpartij, ook toekomstige.</li>
+          <li>Kies <b>"Eigen overboeking"</b> voor geld dat tussen je eigen rekeningen gaat (sparen, gezamenlijke rekening, creditcard): dat telt niet mee als inkomsten of uitgaven.</li>
+          <li><b>Vast of variabel</b> volgt uit de categorie; vaste maandelijkse bedragen worden automatisch als vast gezien. Met de knop "Vast/Var." bij een transactie zet je het om.</li>
+          <li>Een enkele transactie anders indelen? Pas de categorie in de transactielijst aan en zet het vinkje "onthouden" uit.</li>
+        </ol>
+      </details>
       <div class="finTotals" id="finTotals"></div>
+      <div id="finTodo"></div>
       <label class="checkRow"><input type="checkbox" id="finRemember" checked> Gekozen categorie onthouden voor alle transacties van dezelfde tegenpartij</label>
-      <div class="tableWrap"><table class="finTable" id="finTxTable"></table></div>
+      <div class="tableWrap cardsWrap"><table class="finTable cards" id="finTxTable"></table></div>
       <p class="finNote" id="finTxNote"></p>
     </div>
   </div>
@@ -660,7 +709,7 @@
   <div class="finCard">
     <h2>Categorieën &amp; regels</h2>
     <p class="hint">Voeg categorieën toe, hernoem of verwijder ze. "Standaard vast" bepaalt of uitgaven/inkomsten in die categorie als vast tellen; terugkerende betalingen (elke maand ongeveer hetzelfde bedrag) worden ook automatisch als vast gezien.</p>
-    <div class="tableWrap" id="finCatList"></div>
+    <div class="tableWrap cardsWrap" id="finCatList"></div>
     <div class="ruleAdd">
       <button class="btn-small" id="finCatAdd">+ Categorie</button>
       <button class="btn-small" id="finCatDefaults">Ontbrekende standaardcategorieën terugzetten</button>
@@ -1424,6 +1473,11 @@ function allTx(){
 
 function isOwnTransfer(t){
   if (t.own === true || t.own === false) return t.own;   // fix-9: handmatige keuze gaat voor
+  // fix-11: tegenpartij als "eigen overboeking" ingedeeld
+  if (typeof finSettings !== 'undefined' && finSettings){
+    const k = cpKey(t);
+    if (finSettings.rules.some(r => r.type === 'name' && r.value === k && r.cat === '__own')) return true;
+  }
   const acc = accById(t.accId);
   const ownIbans = new Set(finAccounts.map(a => normIban(a.iban)).filter(i => i.length > 8));
   if (t.iban && ownIbans.has(normIban(t.iban))) return true;
@@ -1460,18 +1514,18 @@ function renderFinAccounts(){
     const dates = txs.map(t => t.date).sort();
     const periode = dates.length ? `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}` : '—';
     return `<tr>
-      <td>${escapeHtml(a.naam)}</td>
-      <td class="nowrap">${escapeHtml(FIN_BANKS[a.bank] || a.bank)}</td>
-      <td class="nowrap">${escapeHtml(FIN_TYPES[a.type] || a.type)}</td>
-      <td class="nowrap">${escapeHtml(a.iban || '')}</td>
-      <td class="num">${txs.length}</td>
-      <td class="nowrap">${periode}</td>
-      <td class="nowrap">
+      <td class="full"><b>${escapeHtml(a.naam)}</b></td>
+      <td class="nowrap" data-label="Bank">${escapeHtml(FIN_BANKS[a.bank] || a.bank)}</td>
+      <td class="nowrap" data-label="Soort">${escapeHtml(FIN_TYPES[a.type] || a.type)}</td>
+      <td class="nowrap" data-label="IBAN / kaart">${escapeHtml(a.iban || '—')}</td>
+      <td class="num" data-label="Transacties">${txs.length}</td>
+      <td class="nowrap full" data-label="Periode">${periode}</td>
+      <td class="nowrap full">
         <button class="iconBtn" data-accedit="${a.id}">Bewerken</button>
         <button class="iconBtn danger" data-accdel="${a.id}">Verwijderen</button>
       </td></tr>`;
   }).join('');
-  el.innerHTML = `<div class="tableWrap"><table class="finTable">
+  el.innerHTML = `<div class="tableWrap cardsWrap"><table class="finTable cards">
     <thead><tr><th>Naam</th><th>Bank</th><th>Soort</th><th>IBAN / kaart</th><th class="num">Transacties</th><th>Periode</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table></div>`;
   el.querySelectorAll('[data-accedit]').forEach(b => b.addEventListener('click', () => openAccForm(b.dataset.accedit)));
@@ -2404,7 +2458,10 @@ function renderFinTx(){
     <div class="finTotal"><div class="lbl">Uitgaven (vast / variabel)</div><div class="val">${eur(uitT)}</div><div class="lbl">${eur(tot.uitV)} / ${eur(tot.uitVar)}</div></div>
     <div class="finTotal"><div class="lbl">Resultaat</div><div class="val">${eur(inT - uitT)}</div></div>
     <div class="finTotal"><div class="lbl">Sparen & beleggen (netto)</div><div class="val">${eur(-tot.neutraal)}</div></div>
-    <div class="finTotal"><div class="lbl">Nog te categoriseren</div><div class="val">${none}</div></div>`;
+    <div class="finTotal ${none ? 'click' : ''}" id="finNoneBox" title="Naar het blok Nog te categoriseren"><div class="lbl">Nog te categoriseren</div><div class="val">${none}</div></div>`;
+  const nb = document.getElementById('finNoneBox');
+  if (none) nb.addEventListener('click', () => document.getElementById('finTodo').scrollIntoView({ behavior:'smooth' }));
+  renderTodo();
 
   const LIMIT = 500;
   const shown = txs.slice(0, LIMIT);
@@ -2416,14 +2473,14 @@ function renderFinTx(){
          const k = `${t.accId}|${t.id}`;
          return `<tr>
          <td class="nowrap">${fmtDate(t.date)}</td>
-         ${multiAcc ? `<td class="nowrap">${escapeHtml(accById(t.accId).naam)}</td>` : ''}
-         <td>${escapeHtml(t.name || '')}</td>
-         <td class="desc">${escapeHtml(t.desc || '')}</td>
-         <td>${t._own ? '<span class="tag" style="margin:0;">eigen overboeking</span>'
+         ${multiAcc ? `<td class="nowrap right">${escapeHtml(accById(t.accId).naam)}</td>` : ''}
+         <td class="full"><b class="mOnly">${escapeHtml(t.name || '')}</b><span class="dOnly">${escapeHtml(t.name || '')}</span></td>
+         <td class="desc full">${escapeHtml(t.desc || '')}</td>
+         <td class="full">${t._own ? '<span class="tag" style="margin:0;">eigen overboeking</span>'
              : `<select class="catSel ${t._cat ? '' : 'uncat'}" data-cat="${k}">${catOptions(t._cat, t.amount > 0 ? 'in' : 'uit')}</select>${t.cat ? '<span class="tag" title="Alleen voor deze transactie gekozen">los</span>' : ''}`}</td>
          <td>${t._own ? '' : `<button class="fixBtn ${t._fixed ? 'on' : ''}" data-fix="${k}" title="${cpKey(t) in finSettings.fixed ? 'Zelf gekozen' : 'Automatisch'}">${t._fixed ? 'Vast' : 'Var.'}${cpKey(t) in finSettings.fixed ? '*' : ''}</button>`}</td>
-         <td class="num ${t.amount > 0 ? 'amt-pos' : 'amt-neg'}">${eur(t.amount)}</td>
-         <td style="text-align:center;"><input type="checkbox" data-own="${k}" ${t._own ? 'checked' : ''} title="Eigen overboeking"></td>
+         <td class="num right ${t.amount > 0 ? 'amt-pos' : 'amt-neg'}"><b>${eur(t.amount)}</b></td>
+         <td class="full" style="text-align:center;"><label><input type="checkbox" data-own="${k}" ${t._own ? 'checked' : ''} title="Eigen overboeking"><span class="mOnly"> Eigen overboeking (telt niet mee)</span></label></td>
        </tr>`; }).join('')}</tbody>`;
 
   document.querySelectorAll('#finTxTable [data-own]').forEach(cb =>
@@ -2438,6 +2495,54 @@ function renderFinTx(){
   if (txs.length > LIMIT) notes.push(`Eerste ${LIMIT} van ${txs.length} getoond; verfijn de selectie om meer te zien.`);
   notes.push('Vast* = zelf gekozen voor deze tegenpartij.');
   document.getElementById('finTxNote').textContent = notes.join(' ');
+}
+
+/* ---------- fix-11: nog te categoriseren, per tegenpartij ---------- */
+let todoShowAll = false;
+function renderTodo(){
+  const el = document.getElementById('finTodo');
+  const acc = document.getElementById('finFAcc').value;
+  const year = document.getElementById('finFYear').value;
+  const groups = {};
+  for (const t of allTx()){
+    if ((acc && t.accId !== acc) || (year && !t.date.startsWith(year))) continue;
+    if (isOwnTransfer(t) || catOf(t)) continue;
+    const k = cpKey(t);
+    const g = groups[k] = groups[k] || { key: k, name: t.name || t.desc || '(geen naam)', n: 0, sum: 0, abs: 0, ex: t.desc, inN: 0 };
+    g.n++; g.sum += t.amount; g.abs += Math.abs(t.amount); if (t.amount > 0) g.inN++;
+  }
+  const list = Object.values(groups).sort((a, b) => b.abs - a.abs);
+  if (!list.length){
+    el.innerHTML = allTx().length ? '<div class="todoBox" style="border-color:var(--line);"><h3>Alles is ingedeeld</h3><p class="sub" style="margin:0;">Er zijn geen transacties meer die nog een categorie nodig hebben (voor deze rekening/dit jaar).</p></div>' : '';
+    return;
+  }
+  const total = list.reduce((s, g) => s + g.n, 0);
+  const shown = todoShowAll ? list : list.slice(0, 25);
+  el.innerHTML = `<div class="todoBox">
+    <h3>Nog te categoriseren: ${list.length} tegenpartij(en), ${total} transactie(s)</h3>
+    <p class="sub">Kies per tegenpartij een categorie. Dat geldt meteen voor al hun transacties, ook die je later inleest. Grootste bedragen staan bovenaan.</p>
+    ${shown.map(g => `<div class="todoRow">
+      <div><div class="nm">${escapeHtml(g.name)}</div><div class="ex">${escapeHtml((g.ex || '').slice(0, 90))}</div></div>
+      <div class="am">${eur(g.sum)}<small>${g.n}×</small></div>
+      <select data-todo="${escapeHtml(g.key)}" data-label="${escapeHtml(g.name)}">
+        <option value="">Kies categorie…</option>
+        <option value="__own">↔ Eigen overboeking (telt niet mee)</option>
+        ${catOptions(null, g.inN > g.n / 2 ? 'in' : 'uit').replace('<option value="">— Nog te categoriseren —</option>', '')}
+      </select>
+    </div>`).join('')}
+    ${list.length > shown.length ? `<button class="btn-small" id="todoMore" style="margin-top:10px;">Toon alle ${list.length}</button>` : ''}
+  </div>`;
+  el.querySelectorAll('[data-todo]').forEach(sel => sel.addEventListener('change', async () => {
+    if (!sel.value) return;
+    const k = sel.dataset.todo;
+    finSettings.rules = finSettings.rules.filter(r => !(r.type === 'name' && r.value === k));
+    finSettings.rules.unshift({ type: 'name', value: k, cat: sel.value, label: sel.dataset.label });
+    sel.disabled = true;
+    try{ await finSaveSettings(); }catch(e){ console.error(e); setStatus('Opslaan mislukt.'); }
+    renderFinTx();
+  }));
+  const more = document.getElementById('todoMore');
+  if (more) more.addEventListener('click', () => { todoShowAll = true; renderTodo(); });
 }
 
 function txByKey(key){
@@ -2500,21 +2605,21 @@ function refreshRuleCat(){
 
 function renderCatManager(){
   const soortSel = s => ['uit', 'in', 'neutraal'].map(v => `<option value="${v}" ${v === s ? 'selected' : ''}>${{ uit:'Uitgave', in:'Inkomst', neutraal:'Neutraal' }[v]}</option>`).join('');
-  document.getElementById('finCatList').innerHTML = `<table class="finTable">
+  document.getElementById('finCatList').innerHTML = `<table class="finTable cards">
     <thead><tr><th>Naam</th><th>Soort</th><th>Standaard vast</th><th class="num">Gebruikt</th><th></th></tr></thead>
     <tbody>${catDraft.categories.map((c, i) => `<tr>
-      <td><input type="text" data-ci="${i}" data-f="naam" value="${escapeHtml(c.naam)}"></td>
-      <td><select data-ci="${i}" data-f="soort">${soortSel(c.soort)}</select></td>
-      <td style="text-align:center;"><input type="checkbox" data-ci="${i}" data-f="vast" ${c.vast ? 'checked' : ''}></td>
-      <td class="num">${finSettings.categories.some(x => x.id === c.id) ? usageCount(c.id) : '—'}</td>
-      <td><button class="iconBtn danger" data-cdel="${i}">Verwijderen</button></td></tr>`).join('')}</tbody></table>`;
+      <td class="full" data-label="Naam"><input type="text" data-ci="${i}" data-f="naam" value="${escapeHtml(c.naam)}"></td>
+      <td data-label="Soort"><select data-ci="${i}" data-f="soort">${soortSel(c.soort)}</select></td>
+      <td style="text-align:center;" data-label="Standaard vast"><input type="checkbox" data-ci="${i}" data-f="vast" ${c.vast ? 'checked' : ''}></td>
+      <td class="num" data-label="Aantal transacties">${finSettings.categories.some(x => x.id === c.id) ? usageCount(c.id) : '—'}</td>
+      <td class="right"><button class="iconBtn danger" data-cdel="${i}">Verwijderen</button></td></tr>`).join('')}</tbody></table>`;
 
   const rules = catDraft.rules;
   document.getElementById('finRuleList').innerHTML = rules.length === 0
     ? '<p class="finNote">Nog geen eigen regels. Ze ontstaan vanzelf als je bij een transactie een categorie kiest met "Onthoud voor deze tegenpartij" aan.</p>'
     : `<table class="finTable"><thead><tr><th>Als</th><th>Dan categorie</th><th></th></tr></thead><tbody>${rules.map((r, i) => `<tr>
       <td>${r.type === 'name' ? `tegenpartij is <b>${escapeHtml(r.label || r.value)}</b>` : `tekst bevat <b>"${escapeHtml(r.value)}"</b>`}</td>
-      <td>${escapeHtml((catDraft.categories.find(c => c.id === r.cat) || { naam: '(verwijderd)' }).naam)}</td>
+      <td>${r.cat === '__own' ? 'Eigen overboeking' : escapeHtml((catDraft.categories.find(c => c.id === r.cat) || { naam: '(verwijderd)' }).naam)}</td>
       <td><button class="iconBtn danger" data-rdel="${i}">Verwijderen</button></td></tr>`).join('')}</tbody></table>`;
 
   const fixed = Object.entries(catDraft.fixed);
@@ -2536,7 +2641,7 @@ function renderCatManager(){
     const n = finSettings.categories.some(x => x.id === c.id) ? usageCount(c.id) : 0;
     if (n && !confirm(`"${c.naam}" wordt bij ${n} transactie(s) gebruikt. Die worden weer "nog te categoriseren". Doorgaan?`)) return;
     catDraft.categories.splice(+b.dataset.cdel, 1);
-    catDraft.rules = catDraft.rules.filter(r => r.cat !== c.id);
+    catDraft.rules = catDraft.rules.filter(r => r.cat !== c.id);  // regels "eigen overboeking" blijven
     renderCatManager();
   }));
   root.querySelectorAll('[data-rdel]').forEach(b => b.addEventListener('click', () => { catDraft.rules.splice(+b.dataset.rdel, 1); renderCatManager(); }));
