@@ -1,4 +1,4 @@
-<!-- fix-4 -->
+<!-- fix-5 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -131,6 +131,63 @@
     font-size:0.82rem;
   }
   #changePassBtn:hover{ color:var(--text); border-color:var(--brass); }
+
+  /* ---- Financiën (fix-5) ---- */
+  #app.wide{ max-width:1120px; }
+  #finView{ display:none; }
+  .finSection{ margin-bottom:34px; }
+  .finHead{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .finHead h2{ font-size:1.15rem; margin:0; }
+  .finHead .btns{ display:flex; gap:8px; flex-wrap:wrap; }
+  .btn-small{
+    background:var(--panel-raised); border:1px solid var(--line); color:var(--text);
+    border-radius:var(--radius); padding:7px 12px; font-size:0.85rem;
+  }
+  .btn-small:hover{ border-color:var(--brass); }
+  .btn-small.primary{ background:var(--brass); color:#1b1508; border-color:var(--brass); font-weight:600; }
+  .finTable{ width:100%; border-collapse:collapse; font-size:0.86rem; }
+  .finTable th{
+    text-align:left; color:var(--text-muted); font-weight:500; font-size:0.74rem;
+    padding:7px 8px; border-bottom:1px solid var(--line); white-space:nowrap;
+  }
+  .finTable td{ padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .finTable td.num, .finTable th.num{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .finTable td.desc{ color:var(--text-muted); font-size:0.8rem; max-width:340px; word-break:break-word; }
+  .finTable td.nowrap{ white-space:nowrap; }
+  .amt-pos{ color:#8fbf8a; }
+  .amt-neg{ color:var(--text); }
+  .tag{
+    display:inline-block; font-size:0.7rem; padding:1px 6px; border-radius:10px;
+    border:1px solid var(--line); color:var(--text-muted); margin-left:6px; white-space:nowrap;
+  }
+  .tableWrap{ overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); }
+  .finFilters{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .finFilters select, .finFilters input{ width:auto; min-width:140px; padding:7px 10px; font-size:0.86rem; }
+  .finFilters input{ flex:1; min-width:180px; }
+  .finTotals{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .finTotal{ background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:10px 14px; min-width:150px; }
+  .finTotal .lbl{ font-size:0.72rem; color:var(--text-muted); }
+  .finTotal .val{ font-size:1.05rem; font-weight:600; font-variant-numeric:tabular-nums; }
+  .finNote{ color:var(--text-muted); font-size:0.8rem; margin:8px 0 0; }
+  .finOverlay{
+    display:none; position:fixed; inset:0; background:rgba(8,10,14,0.72);
+    align-items:flex-start; justify-content:center; padding:32px 20px; overflow-y:auto; z-index:20;
+  }
+  .finCard{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:26px; max-width:980px; width:100%;
+  }
+  .finCard.narrow{ max-width:460px; }
+  .finCard h2{ font-size:1.15rem; margin:0 0 6px; }
+  .finCard p.hint{ color:var(--text-muted); font-size:0.85rem; margin:0 0 14px; }
+  .finErr{ color:var(--rust); font-size:0.85rem; min-height:1.2em; margin-top:6px; }
+  .mapGrid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px 14px; margin:10px 0; }
+  .mapGrid label{ display:block; font-size:0.78rem; color:var(--text-muted); margin-bottom:3px; }
+  .mapGrid select{ padding:7px 10px; font-size:0.86rem; }
+  .checkRow{ display:flex; gap:8px; align-items:center; font-size:0.86rem; color:var(--text-muted); margin:8px 0; }
+  .previewBox{ margin-top:16px; }
+  .unknownAcc{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:6px 0; font-size:0.86rem; }
+  .unknownAcc select{ width:auto; min-width:220px; padding:6px 10px; font-size:0.86rem; }
 
   /* ---- Hoofdwachtwoord wijzigen (fix-4) ---- */
   #passOverlay{
@@ -489,6 +546,7 @@
     <button data-cat="address" class="active">Adressen</button>
     <button data-cat="bank">Bankzaken</button>
     <button data-cat="note">Notities</button>
+    <button data-cat="fin">Financiën</button>
   </nav>
 
   <div class="sectionHead">
@@ -500,6 +558,33 @@
   </div>
 
   <div id="list"></div>
+
+  <!-- ============ FINANCIËN (fix-5) ============ -->
+  <div id="finView">
+    <div class="finSection">
+      <div class="finHead">
+        <h2>Rekeningen</h2>
+        <div class="btns">
+          <button class="btn-small" id="finAddAccBtn">+ Rekening</button>
+          <button class="btn-small primary" id="finImportBtn">Bestand inlezen</button>
+        </div>
+      </div>
+      <div id="finAccounts"></div>
+    </div>
+
+    <div class="finSection">
+      <div class="finHead"><h2>Transacties</h2></div>
+      <div class="finFilters">
+        <select id="finFAcc"></select>
+        <select id="finFYear"></select>
+        <select id="finFMonth"></select>
+        <input type="text" id="finFSearch" placeholder="Zoeken op tegenpartij of omschrijving">
+      </div>
+      <div class="finTotals" id="finTotals"></div>
+      <div class="tableWrap"><table class="finTable" id="finTxTable"></table></div>
+      <p class="finNote" id="finTxNote"></p>
+    </div>
+  </div>
 
   <div id="statusLine"></div>
 </div>
@@ -539,11 +624,47 @@
   </div>
 </div>
 
+<!-- ============ FIN: REKENING (fix-5) ============ -->
+<div class="finOverlay" id="finAccOverlay">
+  <div class="finCard narrow">
+    <h2 id="finAccTitle">Rekening</h2>
+    <div class="field"><label>Naam</label><input type="text" id="finAccNaam" placeholder="bv. Betaalrekening ABN"></div>
+    <div class="field"><label>Bank</label><select id="finAccBank"></select></div>
+    <div class="field"><label>Soort</label><select id="finAccType"></select></div>
+    <div class="field"><label>IBAN (bij creditcard: laatste 4 cijfers kaartnummer, mag leeg)</label><input type="text" id="finAccIban"></div>
+    <div class="finErr" id="finAccErr"></div>
+    <div class="formActions">
+      <button class="btn-ghost" id="finAccCancel">Annuleren</button>
+      <button class="btn-save" id="finAccSave">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FIN: BESTAND INLEZEN (fix-5) ============ -->
+<div class="finOverlay" id="finImpOverlay">
+  <div class="finCard">
+    <h2>Bij- en afschrijvingen inlezen</h2>
+    <p class="hint">Ondersteund: ABN AMRO <b>TXT</b> (.TAB) en <b>MT940</b>, ING <b>CSV</b>, en elk ander CSV-bestand (zoals de ABN AMRO-creditcard via ICS) door eenmalig de kolommen aan te wijzen. Het bestand wordt alleen in je browser gelezen; er wordt pas iets (versleuteld) opgeslagen na "Importeren". Transacties die al aanwezig zijn worden overgeslagen.</p>
+    <div class="mapGrid">
+      <div><label>Bestand</label><input type="file" id="finImpFile" accept=".tab,.txt,.csv,.sta,.940,.mt940"></div>
+      <div><label>Rekening</label><select id="finImpAcc"></select></div>
+    </div>
+    <div id="finImpMap" style="display:none;"></div>
+    <div id="finImpUnknown"></div>
+    <div class="finErr" id="finImpErr"></div>
+    <div class="previewBox" id="finImpPreview"></div>
+    <div class="formActions">
+      <button class="btn-ghost" id="finImpCancel">Annuleren</button>
+      <button class="btn-save" id="finImpGo" disabled>Importeren</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ HOOFDWACHTWOORD WIJZIGEN (fix-4) ============ -->
 <div id="passOverlay">
   <div id="passCard">
     <h2>Hoofdwachtwoord wijzigen</h2>
-    <p class="hint">Alle gegevens worden opnieuw versleuteld met het nieuwe wachtwoord. Daarna werkt het oude wachtwoord niet meer. Onthoud het nieuwe goed: vergeten = gegevens kwijt.</p>
+    <p class="hint">Je gegevens blijven ongewijzigd; alleen de sleutel waarmee ze versleuteld zijn wordt opnieuw beveiligd met het nieuwe wachtwoord. Daarna werkt het oude wachtwoord niet meer. Onthoud het nieuwe goed: vergeten = gegevens kwijt.</p>
     <div class="field">
       <label>Huidig hoofdwachtwoord</label>
       <input type="password" id="passOld" autocomplete="off">
@@ -673,7 +794,7 @@ const CATS = {
 function b64enc(buf){ return btoa(String.fromCharCode(...new Uint8Array(buf))); }
 function b64dec(str){ return Uint8Array.from(atob(str), c => c.charCodeAt(0)); }
 
-async function deriveKey(passphrase, saltB64){
+async function deriveKey(passphrase, saltB64, extractable = false){
   const salt = b64dec(saltB64);
   const baseKey = await crypto.subtle.importKey(
     'raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveKey']
@@ -682,7 +803,7 @@ async function deriveKey(passphrase, saltB64){
     { name:'PBKDF2', salt, iterations: 150000, hash:'SHA-256' },
     baseKey,
     { name:'AES-GCM', length:256 },
-    false,
+    extractable,
     ['encrypt','decrypt']
   );
 }
@@ -774,7 +895,20 @@ async function unlock(){
       await META_DOC.set({ salt: saltB64, createdAt: Date.now() });
     }
 
-    cryptoKey = await deriveKey(pass, saltB64);
+    // fix-5: na een wachtwoordwijziging staat de gegevenssleutel "ingepakt"
+    // (meta.kek) en wordt hij met het wachtwoord uitgepakt.
+    const metaData = metaSnap.exists ? metaSnap.data() : null;
+    if (metaData && metaData.kek){
+      try{
+        cryptoKey = await unwrapDataKey(pass, metaData.kek);
+      }catch(e){
+        errEl.textContent = 'Wachtwoord klopt niet.';
+        cryptoKey = null;
+        return;
+      }
+    } else {
+      cryptoKey = await deriveKey(pass, saltB64);
+    }
 
     // Verify passphrase against a known check-value; create it on first use.
     const checkSnap = await META_DOC.get();
@@ -806,18 +940,38 @@ async function unlock(){
 document.getElementById('lockBtn').addEventListener('click', () => {
   cryptoKey = null;
   entriesCache = [];
+  finAccounts = []; finTx = {}; finLoaded = false; // fix-5
   document.getElementById('app').style.display = 'none';
   auth.signOut(); // onAuthStateChanged toont daarna het inlogscherm
 });
 
-/* ---------- Hoofdwachtwoord wijzigen (fix-4) ----------
-   1. Controleer het huidige wachtwoord tegen de check-waarde.
-   2. Ontsleutel ALLE items met de oude sleutel (stopt bij één fout,
-      zodat er nooit iets half wordt omgezet).
-   3. Nieuwe salt + nieuwe sleutel, alles opnieuw versleutelen.
-   4. Schrijf items + nieuwe salt/check in één atomaire Firestore-batch:
-      óf alles lukt, óf er verandert niets.
+/* ---------- Hoofdwachtwoord wijzigen (fix-4, aangepast in fix-5) ----------
+   De gegevens zijn versleuteld met een vaste gegevenssleutel. Bij een
+   wachtwoordwijziging wordt alleen die sleutel opnieuw "ingepakt" met het
+   nieuwe wachtwoord (meta.kek). Dat is één enkele schrijfactie: atomair,
+   snel en onafhankelijk van het aantal opgeslagen items/transacties.
    ---------------------------------------------------------- */
+
+async function importDataKey(rawB64){
+  return crypto.subtle.importKey('raw', b64dec(rawB64), { name:'AES-GCM' }, false, ['encrypt','decrypt']);
+}
+
+async function unwrapDataKey(pass, kek){
+  const kekKey = await deriveKey(pass, kek.salt);
+  const obj = await decryptObj(kek.iv, kek.ct, kekKey); // faalt bij fout wachtwoord
+  return importDataKey(obj.k);
+}
+
+// Geeft de ruwe gegevenssleutel (base64) terug, of gooit bij een fout wachtwoord.
+async function getRawDataKey(pass, meta){
+  if (meta.kek){
+    const kekKey = await deriveKey(pass, meta.kek.salt);
+    const obj = await decryptObj(meta.kek.iv, meta.kek.ct, kekKey);
+    return obj.k;
+  }
+  const k = await deriveKey(pass, meta.salt, true);
+  return b64enc(await crypto.subtle.exportKey('raw', k));
+}
 
 const passOverlay = document.getElementById('passOverlay');
 
@@ -856,12 +1010,13 @@ async function changeMasterPassword(){
 
   saveBtn.disabled = true;
   try{
-    // 1. Huidig wachtwoord controleren
     progEl.textContent = 'Huidig wachtwoord controleren...';
     const meta = (await META_DOC.get()).data();
-    const oldKey = await deriveKey(oldPass, meta.salt);
+    let rawB64;
     try{
-      const check = await decryptObj(meta.check.iv, meta.check.ct, oldKey);
+      rawB64 = await getRawDataKey(oldPass, meta);
+      const dataKey = await importDataKey(rawB64);
+      const check = await decryptObj(meta.check.iv, meta.check.ct, dataKey);
       if (check.ok !== true) throw new Error('bad');
     }catch(e){
       errEl.textContent = 'Het huidige wachtwoord klopt niet.';
@@ -870,42 +1025,15 @@ async function changeMasterPassword(){
       return;
     }
 
-    // 2. Alles ontsleutelen met de oude sleutel
-    progEl.textContent = 'Gegevens ontsleutelen...';
-    const snap = await ENTRIES.get();
-    if (snap.size + 1 > 500){
-      throw new Error('Te veel items (' + snap.size + ') voor één atomaire wijziging.');
-    }
-    const plain = [];
-    for (const doc of snap.docs){
-      const d = doc.data();
-      let fields;
-      try{
-        fields = await decryptObj(d.iv, d.ct, oldKey);
-      }catch(e){
-        throw new Error('Item ' + doc.id + ' kon niet ontsleuteld worden; er is niets gewijzigd.');
-      }
-      plain.push({ ref: doc.ref, fields });
-    }
+    progEl.textContent = 'Sleutel opnieuw beveiligen...';
+    const newSalt = b64enc(crypto.getRandomValues(new Uint8Array(16)));
+    const newKek = await deriveKey(new1, newSalt);
+    const wrapped = await encryptObj({ k: rawB64 }, newKek);
+    await META_DOC.set({
+      kek: { salt: newSalt, iv: wrapped.iv, ct: wrapped.ct },
+      passwordChangedAt: Date.now()
+    }, { merge:true });
 
-    // 3. Nieuwe salt + sleutel, opnieuw versleutelen
-    progEl.textContent = 'Opnieuw versleutelen (' + plain.length + ' items)...';
-    const newSaltB64 = b64enc(crypto.getRandomValues(new Uint8Array(16)));
-    const newKey = await deriveKey(new1, newSaltB64);
-    const batch = db.batch();
-    for (const p of plain){
-      const { iv, ct } = await encryptObj(p.fields, newKey);
-      batch.update(p.ref, { iv, ct, rekeyedAt: Date.now() });
-    }
-    const newCheck = await encryptObj({ ok:true }, newKey);
-    batch.set(META_DOC, { salt: newSaltB64, check: newCheck, passwordChangedAt: Date.now() }, { merge:true });
-
-    // 4. Atomair wegschrijven
-    progEl.textContent = 'Opslaan...';
-    await batch.commit();
-
-    cryptoKey = newKey;
-    await loadEntries();
     closePassDialog();
     setStatus('Hoofdwachtwoord gewijzigd. Gebruik voortaan het nieuwe wachtwoord.');
   }catch(e){
@@ -924,6 +1052,7 @@ document.querySelectorAll('nav.tabs button').forEach(btn => {
     btn.classList.add('active');
     activeCat = btn.dataset.cat;
     document.getElementById('bulkBtn').style.display = (activeCat === 'address') ? 'inline-block' : 'none';
+    showView();
     renderList();
   });
 });
@@ -947,7 +1076,17 @@ async function loadEntries(){
   renderList();
 }
 
+// fix-5: wissel tussen de gewone lijst en het Financiën-scherm
+function showView(){
+  const fin = activeCat === 'fin';
+  document.querySelector('.sectionHead').style.display = fin ? 'none' : 'flex';
+  document.getElementById('list').style.display = fin ? 'none' : 'block';
+  document.getElementById('finView').style.display = fin ? 'block' : 'none';
+  document.getElementById('app').classList.toggle('wide', fin);
+}
+
 function renderList(){
+  if (activeCat === 'fin'){ showView(); renderFin(); return; }
   document.getElementById('sectionHint').textContent = CATS[activeCat].hint;
   const list = document.getElementById('list');
   const items = entriesCache.filter(e => e.category === activeCat);
@@ -1170,6 +1309,693 @@ document.getElementById('bulkImportBtn').addEventListener('click', async () => {
   document.getElementById('bulkStatus2').textContent = `${done} adres(sen) geïmporteerd.`;
   await loadEntries();
   setTimeout(closeBulk, 900);
+});
+
+/* =========================================================
+   FINANCIËN (fix-5)
+   Rekeningen + bij/afschrijvingen inlezen. Alles client-side
+   versleuteld. Transacties worden per rekening per maand als
+   één versleuteld document opgeslagen (fin_tx/<rekening>_<JJJJ-MM>).
+   ========================================================= */
+
+const FIN_ACCOUNTS = db.collection('fin_accounts');
+const FIN_TX = db.collection('fin_tx');
+
+let finAccounts = [];   // [{id, naam, bank, type, iban, csvMap}]
+let finTx = {};         // accountId -> Map(txId -> tx)
+let finLoaded = false;
+let finEditingAccId = null;
+let finYearInit = false;
+
+const FIN_BANKS = { abn:'ABN AMRO', ing:'ING', ics:'ABN AMRO Creditcard (ICS)', other:'Anders' };
+const FIN_TYPES = { betaal:'Betaalrekening', spaar:'Spaarrekening', creditcard:'Creditcard' };
+const MONTHS = ['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
+
+const eur = n => n.toLocaleString('nl-NL', { style:'currency', currency:'EUR' });
+const normIban = s => String(s || '').replace(/\s+/g, '').toUpperCase();
+
+/* ---------- Laden ---------- */
+
+async function finLoad(){
+  setStatus('Financiën laden...');
+  finAccounts = []; finTx = {};
+  try{
+    const aSnap = await FIN_ACCOUNTS.get();
+    for (const d of aSnap.docs){
+      try{
+        const a = await decryptObj(d.data().iv, d.data().ct);
+        finAccounts.push({ ...a, id: d.id });
+      }catch(e){ console.warn('Kon rekening niet ontsleutelen', d.id, e); }
+    }
+    finAccounts.sort((a, b) => a.naam.localeCompare(b.naam));
+
+    const tSnap = await FIN_TX.get();
+    for (const d of tSnap.docs){
+      const data = d.data();
+      try{
+        const obj = await decryptObj(data.iv, data.ct);
+        const m = finTx[data.accountId] || (finTx[data.accountId] = new Map());
+        for (const t of obj.txs) m.set(t.id, t);
+      }catch(e){ console.warn('Kon transacties niet ontsleutelen', d.id, e); }
+    }
+    finLoaded = true;
+    setStatus('');
+  }catch(e){
+    console.error(e);
+    setStatus('Kon financiën niet laden.');
+  }
+  renderFin();
+}
+
+function accById(id){ return finAccounts.find(a => a.id === id); }
+function allTx(){
+  const out = [];
+  for (const [accId, m] of Object.entries(finTx)){
+    if (!accById(accId)) continue;
+    for (const t of m.values()) out.push({ ...t, accId });
+  }
+  return out;
+}
+
+/* ---------- Eigen overboekingen herkennen ---------- */
+
+function isOwnTransfer(t){
+  const acc = accById(t.accId);
+  const ownIbans = new Set(finAccounts.map(a => normIban(a.iban)).filter(i => i.length > 8));
+  if (t.iban && ownIbans.has(normIban(t.iban))) return true;
+  const txt = (t.name + ' ' + t.desc).toLowerCase();
+  const hasCard = finAccounts.some(a => a.type === 'creditcard');
+  // Aflossing creditcard vanaf de betaalrekening
+  if (hasCard && acc && acc.type !== 'creditcard' && /international card services|\bics\b/.test(txt)) return true;
+  // Ontvangen aflossing op de creditcard zelf
+  if (acc && acc.type === 'creditcard' && t.amount > 0 && /(betaling|incasso|ontvangen|aflossing|dank u)/.test(txt)) return true;
+  return false;
+}
+
+/* ---------- Render ---------- */
+
+function renderFin(){
+  if (!finLoaded){ finLoad(); return; }
+  renderFinAccounts();
+  renderFinFilters();
+  renderFinTx();
+}
+
+function renderFinAccounts(){
+  const el = document.getElementById('finAccounts');
+  if (finAccounts.length === 0){
+    el.innerHTML = '<div class="empty">Nog geen rekeningen. Voeg een rekening toe, of lees direct een bestand in: de rekening wordt dan herkend aan het IBAN.</div>';
+    return;
+  }
+  const rows = finAccounts.map(a => {
+    const txs = finTx[a.id] ? [...finTx[a.id].values()] : [];
+    const dates = txs.map(t => t.date).sort();
+    const periode = dates.length ? `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}` : '—';
+    return `<tr>
+      <td>${escapeHtml(a.naam)}</td>
+      <td class="nowrap">${escapeHtml(FIN_BANKS[a.bank] || a.bank)}</td>
+      <td class="nowrap">${escapeHtml(FIN_TYPES[a.type] || a.type)}</td>
+      <td class="nowrap">${escapeHtml(a.iban || '')}</td>
+      <td class="num">${txs.length}</td>
+      <td class="nowrap">${periode}</td>
+      <td class="nowrap">
+        <button class="iconBtn" data-accedit="${a.id}">Bewerken</button>
+        <button class="iconBtn danger" data-accdel="${a.id}">Verwijderen</button>
+      </td></tr>`;
+  }).join('');
+  el.innerHTML = `<div class="tableWrap"><table class="finTable">
+    <thead><tr><th>Naam</th><th>Bank</th><th>Soort</th><th>IBAN / kaart</th><th class="num">Transacties</th><th>Periode</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+  el.querySelectorAll('[data-accedit]').forEach(b => b.addEventListener('click', () => openAccForm(b.dataset.accedit)));
+  el.querySelectorAll('[data-accdel]').forEach(b => b.addEventListener('click', () => deleteAccount(b.dataset.accdel)));
+}
+
+function fmtDate(iso){ const [y, m, d] = iso.split('-'); return `${d}-${m}-${y}`; }
+
+function renderFinFilters(){
+  const accSel = document.getElementById('finFAcc');
+  const yearSel = document.getElementById('finFYear');
+  const monSel = document.getElementById('finFMonth');
+  const keep = { acc: accSel.value, year: yearSel.value, mon: monSel.value };
+
+  accSel.innerHTML = '<option value="">Alle rekeningen</option>' +
+    finAccounts.map(a => `<option value="${a.id}">${escapeHtml(a.naam)}</option>`).join('');
+  const years = [...new Set(allTx().map(t => t.date.slice(0, 4)))].sort().reverse();
+  yearSel.innerHTML = '<option value="">Alle jaren</option>' + years.map(y => `<option>${y}</option>`).join('');
+  monSel.innerHTML = '<option value="">Hele jaar</option>' +
+    MONTHS.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('');
+
+  if ([...accSel.options].some(o => o.value === keep.acc)) accSel.value = keep.acc;
+  if (!finYearInit && years[0]){ yearSel.value = years[0]; finYearInit = true; }
+  else if (years.includes(keep.year)) yearSel.value = keep.year;
+  monSel.value = keep.mon || '';
+}
+
+['finFAcc', 'finFYear', 'finFMonth'].forEach(id =>
+  document.getElementById(id).addEventListener('change', renderFinTx));
+document.getElementById('finFSearch').addEventListener('input', renderFinTx);
+
+function renderFinTx(){
+  const acc = document.getElementById('finFAcc').value;
+  const year = document.getElementById('finFYear').value;
+  const mon = document.getElementById('finFMonth').value;
+  const q = document.getElementById('finFSearch').value.trim().toLowerCase();
+
+  let txs = allTx().filter(t =>
+    (!acc || t.accId === acc) &&
+    (!year || t.date.startsWith(year)) &&
+    (!mon || t.date.slice(5, 7) === mon) &&
+    (!q || (t.name + ' ' + t.desc).toLowerCase().includes(q))
+  );
+  txs.sort((a, b) => b.date.localeCompare(a.date) || a.amount - b.amount);
+
+  let bij = 0, af = 0, own = 0;
+  for (const t of txs){
+    t._own = isOwnTransfer(t);
+    if (t._own){ own++; continue; }
+    if (t.amount > 0) bij += t.amount; else af += t.amount;
+  }
+  document.getElementById('finTotals').innerHTML = `
+    <div class="finTotal"><div class="lbl">Bijschrijvingen</div><div class="val amt-pos">${eur(bij)}</div></div>
+    <div class="finTotal"><div class="lbl">Afschrijvingen</div><div class="val">${eur(Math.abs(af))}</div></div>
+    <div class="finTotal"><div class="lbl">Saldo</div><div class="val">${eur(bij + af)}</div></div>
+    <div class="finTotal"><div class="lbl">Transacties</div><div class="val">${txs.length}</div></div>`;
+
+  const LIMIT = 500;
+  const shown = txs.slice(0, LIMIT);
+  const multiAcc = !acc && finAccounts.length > 1;
+  document.getElementById('finTxTable').innerHTML = txs.length === 0
+    ? '<tbody><tr><td style="padding:24px; text-align:center; color:var(--text-muted);">Geen transacties voor deze selectie.</td></tr></tbody>'
+    : `<thead><tr><th>Datum</th>${multiAcc ? '<th>Rekening</th>' : ''}<th>Tegenpartij</th><th>Omschrijving</th><th class="num">Bedrag</th></tr></thead>
+       <tbody>${shown.map(t => `<tr>
+         <td class="nowrap">${fmtDate(t.date)}</td>
+         ${multiAcc ? `<td class="nowrap">${escapeHtml(accById(t.accId).naam)}</td>` : ''}
+         <td>${escapeHtml(t.name || '')}${t._own ? '<span class="tag">eigen overboeking</span>' : ''}</td>
+         <td class="desc">${escapeHtml(t.desc || '')}</td>
+         <td class="num ${t.amount > 0 ? 'amt-pos' : 'amt-neg'}">${eur(t.amount)}</td>
+       </tr>`).join('')}</tbody>`;
+
+  const notes = [];
+  if (own) notes.push(`${own} eigen overboeking(en) tellen niet mee in de totalen.`);
+  if (txs.length > LIMIT) notes.push(`Eerste ${LIMIT} van ${txs.length} getoond; verfijn de selectie om meer te zien.`);
+  document.getElementById('finTxNote').textContent = notes.join(' ');
+}
+
+/* ---------- Rekening toevoegen / bewerken / verwijderen ---------- */
+
+document.getElementById('finAccBank').innerHTML = Object.entries(FIN_BANKS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+document.getElementById('finAccType').innerHTML = Object.entries(FIN_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+document.getElementById('finAddAccBtn').addEventListener('click', () => openAccForm(null));
+document.getElementById('finAccCancel').addEventListener('click', () => document.getElementById('finAccOverlay').style.display = 'none');
+document.getElementById('finAccBank').addEventListener('change', e => {
+  if (e.target.value === 'ics') document.getElementById('finAccType').value = 'creditcard';
+});
+
+function openAccForm(id){
+  finEditingAccId = id;
+  const a = id ? accById(id) : { naam:'', bank:'abn', type:'betaal', iban:'' };
+  document.getElementById('finAccTitle').textContent = id ? 'Rekening bewerken' : 'Nieuwe rekening';
+  document.getElementById('finAccNaam').value = a.naam;
+  document.getElementById('finAccBank').value = a.bank;
+  document.getElementById('finAccType').value = a.type;
+  document.getElementById('finAccIban').value = a.iban || '';
+  document.getElementById('finAccErr').textContent = '';
+  document.getElementById('finAccOverlay').style.display = 'flex';
+}
+
+async function saveAccount(acc){
+  const { id, ...data } = acc;
+  const { iv, ct } = await encryptObj(data);
+  await FIN_ACCOUNTS.doc(id).set({ iv, ct, updatedAt: Date.now() });
+}
+
+document.getElementById('finAccSave').addEventListener('click', async () => {
+  const naam = document.getElementById('finAccNaam').value.trim();
+  const iban = normIban(document.getElementById('finAccIban').value);
+  const errEl = document.getElementById('finAccErr');
+  if (!naam){ errEl.textContent = 'Geef de rekening een naam.'; return; }
+  if (iban.length > 8 && finAccounts.some(a => a.id !== finEditingAccId && normIban(a.iban) === iban)){
+    errEl.textContent = 'Er bestaat al een rekening met dit IBAN.'; return;
+  }
+  const base = finEditingAccId ? accById(finEditingAccId) : { id: FIN_ACCOUNTS.doc().id };
+  const acc = { ...base, naam, iban,
+    bank: document.getElementById('finAccBank').value,
+    type: document.getElementById('finAccType').value };
+  try{
+    await saveAccount(acc);
+    const i = finAccounts.findIndex(a => a.id === acc.id);
+    if (i >= 0) finAccounts[i] = acc; else finAccounts.push(acc);
+    finAccounts.sort((a, b) => a.naam.localeCompare(b.naam));
+    document.getElementById('finAccOverlay').style.display = 'none';
+    renderFin();
+  }catch(e){ console.error(e); errEl.textContent = 'Opslaan mislukt.'; }
+});
+
+async function deleteAccount(id){
+  const a = accById(id);
+  const n = finTx[id] ? finTx[id].size : 0;
+  if (!confirm(`Rekening "${a.naam}" verwijderen${n ? `, inclusief ${n} transacties` : ''}? Dit kan niet ongedaan worden gemaakt.`)) return;
+  setStatus('Verwijderen...');
+  try{
+    const snap = await FIN_TX.where('accountId', '==', id).get();
+    let batch = db.batch(), count = 0;
+    for (const d of snap.docs){
+      batch.delete(d.ref);
+      if (++count % 400 === 0){ await batch.commit(); batch = db.batch(); }
+    }
+    batch.delete(FIN_ACCOUNTS.doc(id));
+    await batch.commit();
+    finAccounts = finAccounts.filter(x => x.id !== id);
+    delete finTx[id];
+    setStatus('');
+    renderFin();
+  }catch(e){ console.error(e); setStatus('Verwijderen mislukt.'); }
+}
+
+/* ---------- Bestanden lezen + herkennen ---------- */
+
+function readFileText(file){
+  return new Promise((resolve, reject) => {
+    const tryEnc = enc => {
+      const r = new FileReader();
+      r.onload = () => {
+        const txt = r.result;
+        if (enc === 'utf-8' && txt.includes('�')) tryEnc('windows-1252');
+        else resolve(txt.replace(/^﻿/, ''));
+      };
+      r.onerror = () => reject(r.error);
+      r.readAsText(file, enc);
+    };
+    tryEnc('utf-8');
+  });
+}
+
+function parseAmount(v){
+  let s = String(v == null ? '' : v).trim().replace(/[€\s]/g, '').replace(/^\+/, '');
+  if (!s) return NaN;
+  s = s.replace(/,$/, '');                                   // ABN: "-200,"
+  if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');   // 1.234,56
+  else s = s.replace(/,/g, '');                              // 1,234.56
+  return parseFloat(s);
+}
+
+function parseDate(v){
+  const s = String(v || '').trim();
+  let m;
+  if ((m = s.match(/^(\d{4})(\d{2})(\d{2})$/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  if ((m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/))) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  if ((m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2})$/))) return `20${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  if ((m = s.match(/^(\d{2})(\d{2})(\d{2})$/))) return `20${m[1]}-${m[2]}-${m[3]}`;
+  return null;
+}
+
+function parseCsv(text, sep){
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (q){
+      if (c === '"'){ if (text[i + 1] === '"'){ cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === sep){ row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r'){
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cur); cur = '';
+      if (row.some(x => x.trim() !== '')) rows.push(row);
+      row = [];
+    } else cur += c;
+  }
+  row.push(cur);
+  if (row.some(x => x.trim() !== '')) rows.push(row);
+  return rows.map(r => r.map(x => x.trim()));
+}
+
+function detectSep(line){
+  const counts = { ';':0, ',':0, '\t':0 }; let q = false;
+  for (const c of line){ if (c === '"') q = !q; else if (!q && c in counts) counts[c]++; }
+  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+// Haal tegenpartij, IBAN en omschrijving uit een ABN AMRO-omschrijving.
+function parseAbnDesc(raw){
+  const desc = String(raw || '').replace(/\s+/g, ' ').trim();
+  let m;
+  if (/^\/TRTP\//.test(desc)){
+    const keys = 'TRTP|CSID|NAME|MARF|REMI|IBAN|BIC|EREF|ORDP|BENM|ID|ADDR';
+    const re = new RegExp(`/(${keys})/(.*?)(?=/(?:${keys})/|$)`, 'g');
+    const f = {};
+    while ((m = re.exec(desc))) f[m[1]] = m[2].trim();
+    const remi = (f.REMI || '').replace(/^USTD\/\//, '').replace(/^\/+|\/+$/g, '').trim();
+    return { name: f.NAME || f.TRTP || '', iban: normIban(f.IBAN || ''), desc: remi || f.TRTP || desc };
+  }
+  if (/(Naam|IBAN):/.test(desc)){
+    const stop = '(?=\\s+(?:Omschrijving|Kenmerk|Machtiging|Incassant|IBAN|BIC|Naam|Voor|Betalingskenm\\.?):|$)';
+    const get = k => { const r = desc.match(new RegExp(`${k}:\\s*(.*?)${stop}`)); return r ? r[1].trim() : ''; };
+    return { name: get('Naam'), iban: normIban(get('IBAN')), desc: get('Omschrijving') || get('Kenmerk') || desc };
+  }
+  if ((m = desc.match(/^(BEA|GEA|eCom|ECOM)\b/i))){
+    if (/^GEA/i.test(desc)) return { name: 'Geldopname', iban: '', desc };
+    let r = desc.replace(/^(BEA|GEA|eCom|ECOM),?\s*(Betaalpas|Apple Pay|Google Pay|Garmin Pay|Fitbit Pay)?\s*/i, '');
+    r = r.replace(/NR:\s*\S+,?/i, '').replace(/\d{2}\.\d{2}\.\d{2}\/\d{2}[.:]\d{2}/, '').trim();
+    const name = (r.split(/,PAS\d*/i)[0] || r).replace(/\s+\d{3,}$/, '').trim();
+    return { name: name || r, iban: '', desc };
+  }
+  return { name: desc.slice(0, 50), iban: '', desc };
+}
+
+function parseAbnTab(text){
+  return text.split(/\r?\n/).filter(l => l.trim()).map(l => l.split('\t')).filter(r => r.length >= 8).map(r => {
+    const info = parseAbnDesc(r.slice(7).join(' '));
+    return { fileAcc: normIban(r[0]), date: parseDate(r[2]), amount: parseAmount(r[6]), ...info };
+  });
+}
+
+function parseMt940(text){
+  const tags = [];
+  for (const line of text.split(/\r?\n/)){
+    const m = line.match(/^:(\d{2}[A-Z]?):(.*)$/);
+    if (m) tags.push({ tag: m[1], val: m[2] });
+    else if (tags.length && line.trim() && !/^-\}?$/.test(line.trim()) && !/^\{/.test(line)){
+      const t = tags[tags.length - 1];
+      t.val += (t.tag === '86' ? '' : '\n') + line;
+    }
+  }
+  const out = []; let acc = '', cur = null;
+  for (const t of tags){
+    if (t.tag === '25') acc = normIban(t.val.split('/')[0]);
+    else if (t.tag === '61'){
+      const m = t.val.match(/^(\d{6})(\d{4})?(R?[CD])[A-Z]?(\d+,\d*)/);
+      if (!m){ cur = null; continue; }
+      let amount = parseAmount(m[4]);
+      if (m[3] === 'D' || m[3] === 'RC') amount = -amount;
+      cur = { fileAcc: acc, date: parseDate(m[1]), amount, name: '', iban: '', desc: '' };
+      out.push(cur);
+    } else if (t.tag === '86' && cur){
+      Object.assign(cur, parseAbnDesc(t.val));
+      cur = null;
+    }
+  }
+  return out;
+}
+
+// Herken bekende CSV-koppen (ING, NL en EN)
+function guessCsvMap(headers){
+  const h = headers.map(x => x.toLowerCase().trim());
+  const find = (...res) => h.findIndex(x => res.some(r => r.test(x)));
+  return {
+    date: find(/^datum$/, /^date$/, /transactiedatum/, /boekdatum/, /^transaction date/),
+    amount: find(/^bedrag/, /^amount/),
+    afbij: find(/^af bij$/, /^debit\/credit$/, /^af\/bij$/),
+    name: find(/^naam/, /^name/, /^tegenpartij$/, /^omschrijving$/, /^description$/),
+    counter: find(/^tegenrekening/, /^counterparty$/, /^iban tegenpartij/),
+    account: find(/^rekening$/, /^account$/, /^iban\/bban$/),
+    desc: find(/^mededelingen$/, /^notifications$/, /^omschrijving$/, /^description$/),
+    invert: false
+  };
+}
+
+function isIngHeader(headers){
+  const h = headers.map(x => x.toLowerCase().trim());
+  return h.some(x => /^(af bij|debit\/credit)$/.test(x)) && h.some(x => /^(datum|date)$/.test(x));
+}
+
+function applyCsvMap(rows, map){
+  const get = (r, i) => (i >= 0 && i < r.length ? r[i] : '');
+  return rows.map(r => {
+    let amount = parseAmount(get(r, map.amount));
+    if (map.afbij >= 0){
+      const ab = get(r, map.afbij).toLowerCase();
+      amount = Math.abs(amount) * (/^(af|a|debit|d)$/.test(ab) ? -1 : 1);
+    }
+    if (map.invert) amount = -amount;
+    const name = get(r, map.name);
+    const desc = get(r, map.desc);
+    return {
+      fileAcc: normIban(get(r, map.account)),
+      date: parseDate(get(r, map.date)),
+      amount,
+      name: name || desc.slice(0, 50),
+      iban: normIban(get(r, map.counter)),
+      desc: map.desc === map.name ? '' : desc
+    };
+  });
+}
+
+/* ---------- Import-dialoog ---------- */
+
+let imp = null; // { format, rows (ruw), headers, csvRows, parsed, resolved }
+
+document.getElementById('finImportBtn').addEventListener('click', () => {
+  imp = null;
+  document.getElementById('finImpFile').value = '';
+  document.getElementById('finImpAcc').innerHTML = '<option value="">Automatisch herkennen (via IBAN in bestand)</option>' +
+    finAccounts.map(a => `<option value="${a.id}">${escapeHtml(a.naam)}</option>`).join('');
+  ['finImpMap', 'finImpUnknown', 'finImpPreview', 'finImpErr'].forEach(id => document.getElementById(id).innerHTML = '');
+  document.getElementById('finImpMap').style.display = 'none';
+  document.getElementById('finImpGo').disabled = true;
+  document.getElementById('finImpOverlay').style.display = 'flex';
+});
+document.getElementById('finImpCancel').addEventListener('click', () => document.getElementById('finImpOverlay').style.display = 'none');
+document.getElementById('finImpFile').addEventListener('change', impReadFile);
+document.getElementById('finImpAcc').addEventListener('change', () => { if (imp && imp.parsed) impResolve(); else if (imp && imp.format === 'csv') impShowMap(); });
+
+async function impReadFile(){
+  const file = document.getElementById('finImpFile').files[0];
+  const errEl = document.getElementById('finImpErr');
+  errEl.textContent = '';
+  document.getElementById('finImpPreview').innerHTML = '';
+  document.getElementById('finImpUnknown').innerHTML = '';
+  document.getElementById('finImpMap').style.display = 'none';
+  document.getElementById('finImpGo').disabled = true;
+  if (!file) return;
+  try{
+    const text = await readFileText(file);
+    const firstLine = text.split(/\r?\n/).find(l => l.trim()) || '';
+    const tabCols = firstLine.split('\t');
+    if (/:25:/.test(text) && /:61:/.test(text)){
+      imp = { format: 'mt940', parsed: parseMt940(text) };
+    } else if (tabCols.length >= 8 && /^\d{8}$/.test(tabCols[2].trim())){
+      imp = { format: 'abn-tab', parsed: parseAbnTab(text) };
+    } else {
+      const rows = parseCsv(text, detectSep(firstLine));
+      if (rows.length < 2) throw new Error('Geen transacties gevonden in dit bestand.');
+      const headers = rows[0];
+      imp = { format: 'csv', headers, csvRows: rows.slice(1), sig: headers.join('|').toLowerCase() };
+      if (isIngHeader(headers)){
+        imp.format = 'ing-csv';
+        imp.parsed = applyCsvMap(imp.csvRows, guessCsvMap(headers));
+      } else {
+        impShowMap();
+        return;
+      }
+    }
+    impResolve();
+  }catch(e){
+    console.error(e);
+    errEl.textContent = 'Kon het bestand niet lezen: ' + (e.message || e);
+  }
+}
+
+// Kolommen aanwijzen voor een onbekende CSV (bv. ICS-creditcard)
+function impShowMap(){
+  const wrap = document.getElementById('finImpMap');
+  const accId = document.getElementById('finImpAcc').value;
+  const acc = accById(accId);
+  const saved = acc && acc.csvMap && acc.csvMap.sig === imp.sig ? acc.csvMap : null;
+  const map = saved || guessCsvMap(imp.headers);
+  if (!saved && acc && acc.type === 'creditcard') map.invert = true;
+
+  const opts = sel => '<option value="-1">— geen —</option>' +
+    imp.headers.map((h, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${escapeHtml(h || `kolom ${i + 1}`)}</option>`).join('');
+  const fields = [['date', 'Datum *'], ['amount', 'Bedrag *'], ['afbij', 'Af/Bij-kolom (optioneel)'],
+    ['name', 'Tegenpartij / naam'], ['counter', 'Tegenrekening (IBAN)'], ['desc', 'Omschrijving']];
+  const sample = imp.csvRows.slice(0, 3).map(r => `<tr>${r.map(c => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('');
+
+  wrap.innerHTML = `
+    <p class="hint" style="margin-top:6px;">Dit CSV-formaat is niet automatisch herkend. Wijs eenmalig de kolommen aan; dit wordt per rekening onthouden.${saved ? ' <b>Opgeslagen koppeling gevonden.</b>' : ''}</p>
+    <div class="tableWrap"><table class="finTable"><thead><tr>${imp.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${sample}</tbody></table></div>
+    <div class="mapGrid">${fields.map(([k, l]) => `<div><label>${l}</label><select data-map="${k}">${opts(map[k])}</select></div>`).join('')}</div>
+    <label class="checkRow"><input type="checkbox" id="finMapInvert" ${map.invert ? 'checked' : ''}> Positieve bedragen zijn uitgaven (gebruikelijk bij creditcards)</label>
+    <button class="btn-small" id="finMapApply">Kolommen toepassen</button>`;
+  wrap.style.display = 'block';
+  document.getElementById('finMapApply').addEventListener('click', () => {
+    const m = { sig: imp.sig, invert: document.getElementById('finMapInvert').checked };
+    wrap.querySelectorAll('[data-map]').forEach(s => m[s.dataset.map] = parseInt(s.value, 10));
+    if (m.date < 0 || m.amount < 0){ document.getElementById('finImpErr').textContent = 'Datum en bedrag zijn verplicht.'; return; }
+    if (!document.getElementById('finImpAcc').value){ document.getElementById('finImpErr').textContent = 'Kies bij dit bestand de rekening.'; return; }
+    document.getElementById('finImpErr').textContent = '';
+    imp.map = m;
+    imp.parsed = applyCsvMap(imp.csvRows, m);
+    impResolve();
+  });
+}
+
+function guessBank(iban){
+  if (/^NL\d{2}ABNA/.test(iban)) return 'abn';
+  if (/^NL\d{2}INGB/.test(iban)) return 'ing';
+  return 'other';
+}
+
+function matchAccount(fileAcc){
+  if (!fileAcc) return null;
+  const strip = x => x.replace(/^0+/, '');
+  return finAccounts.find(a => {
+    const ib = normIban(a.iban);
+    if (!ib) return false;
+    if (ib === fileAcc) return true;
+    // oud rekeningnummer (alleen cijfers) tegen IBAN
+    return /^\d+$/.test(fileAcc) && ib.length > 8 && strip(ib.slice(8)) === strip(fileAcc);
+  }) || null;
+}
+
+// Bepaal per transactie de rekening, en vraag om keuze bij onbekende rekeningen
+function impResolve(){
+  const chosen = document.getElementById('finImpAcc').value;
+  const unk = document.getElementById('finImpUnknown');
+  const valid = imp.parsed.filter(t => t.date && isFinite(t.amount));
+  imp.invalid = imp.parsed.length - valid.length;
+  imp.valid = valid;
+
+  if (chosen){
+    unk.innerHTML = '';
+    imp.accFor = () => chosen;
+    return impPreview();
+  }
+  const unknownNums = [...new Set(valid.map(t => t.fileAcc).filter(n => n && !matchAccount(n)))];
+  if (valid.some(t => !t.fileAcc)){
+    unk.innerHTML = '';
+    document.getElementById('finImpErr').textContent = 'Dit bestand bevat geen rekeningnummer. Kies hierboven bij "Rekening" de juiste rekening.';
+    return;
+  }
+  imp.newAccs = {};
+  unk.innerHTML = unknownNums.map(n => `
+    <div class="unknownAcc">Onbekende rekening <b>${escapeHtml(n)}</b>:
+      <select data-unk="${escapeHtml(n)}">
+        <option value="__new">Nieuwe rekening aanmaken</option>
+        ${finAccounts.map(a => `<option value="${a.id}">Hoort bij: ${escapeHtml(a.naam)}</option>`).join('')}
+      </select></div>`).join('');
+  imp.accFor = t => {
+    const a = matchAccount(t.fileAcc);
+    if (a) return a.id;
+    const sel = unk.querySelector(`[data-unk="${CSS.escape(t.fileAcc)}"]`);
+    return sel && sel.value !== '__new' ? sel.value : '__new:' + t.fileAcc;
+  };
+  unk.querySelectorAll('select').forEach(s => s.addEventListener('change', impPreview));
+  impPreview();
+}
+
+async function txId(accId, t, n){
+  const base = `${accId}|${t.date}|${t.amount.toFixed(2)}|${t.name}|${t.desc}|${n}`;
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(base));
+  return [...new Uint8Array(h)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function impPreview(){
+  const prev = document.getElementById('finImpPreview');
+  prev.innerHTML = '<p class="hint">Controleren...</p>';
+  const seen = {};
+  const items = [];
+  for (const t of imp.valid){
+    const accId = imp.accFor(t);
+    const key = `${accId}|${t.date}|${t.amount.toFixed(2)}|${t.name}|${t.desc}`;
+    const n = seen[key] = (seen[key] || 0) + 1;
+    const id = await txId(accId, t, n);
+    const dup = !accId.startsWith('__new') && finTx[accId] && finTx[accId].has(id);
+    items.push({ accId, dup, tx: { id, date: t.date, amount: Math.round(t.amount * 100) / 100, name: t.name || '', iban: t.iban || '', desc: t.desc || '', src: imp.format } });
+  }
+  imp.items = items;
+  const fresh = items.filter(i => !i.dup);
+  const dates = items.map(i => i.tx.date).sort();
+  const bij = fresh.filter(i => i.tx.amount > 0).reduce((s, i) => s + i.tx.amount, 0);
+  const af = fresh.filter(i => i.tx.amount < 0).reduce((s, i) => s + i.tx.amount, 0);
+  const accName = id => id.startsWith('__new:') ? `Nieuw: ${id.slice(6)}` : (accById(id) || {}).naam || '?';
+  const LIMIT = 300;
+
+  prev.innerHTML = items.length === 0 ? '<p class="finErr">Geen geldige transacties gevonden.</p>' : `
+    <div class="finTotals">
+      <div class="finTotal"><div class="lbl">Formaat</div><div class="val" style="font-size:0.9rem;">${{ 'abn-tab':'ABN AMRO TXT', mt940:'MT940', 'ing-csv':'ING CSV', csv:'CSV (eigen koppeling)' }[imp.format]}</div></div>
+      <div class="finTotal"><div class="lbl">Periode</div><div class="val" style="font-size:0.9rem;">${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}</div></div>
+      <div class="finTotal"><div class="lbl">Nieuw</div><div class="val">${fresh.length}</div></div>
+      <div class="finTotal"><div class="lbl">Al aanwezig (overgeslagen)</div><div class="val">${items.length - fresh.length}</div></div>
+      <div class="finTotal"><div class="lbl">Nieuw bij / af</div><div class="val" style="font-size:0.9rem;"><span class="amt-pos">${eur(bij)}</span> / ${eur(Math.abs(af))}</div></div>
+    </div>
+    ${imp.invalid ? `<p class="finErr">${imp.invalid} regel(s) zonder geldige datum of bedrag worden overgeslagen.</p>` : ''}
+    <div class="tableWrap" style="max-height:420px; overflow-y:auto;"><table class="finTable">
+      <thead><tr><th>Datum</th><th>Rekening</th><th>Tegenpartij</th><th>Omschrijving</th><th class="num">Bedrag</th></tr></thead>
+      <tbody>${fresh.slice(0, LIMIT).map(i => `<tr>
+        <td class="nowrap">${fmtDate(i.tx.date)}</td><td class="nowrap">${escapeHtml(accName(i.accId))}</td>
+        <td>${escapeHtml(i.tx.name)}</td><td class="desc">${escapeHtml(i.tx.desc)}</td>
+        <td class="num ${i.tx.amount > 0 ? 'amt-pos' : ''}">${eur(i.tx.amount)}</td></tr>`).join('')}</tbody>
+    </table></div>
+    ${fresh.length > LIMIT ? `<p class="finNote">Eerste ${LIMIT} van ${fresh.length} nieuwe transacties getoond.</p>` : ''}`;
+  document.getElementById('finImpGo').disabled = fresh.length === 0;
+}
+
+document.getElementById('finImpGo').addEventListener('click', async () => {
+  const btn = document.getElementById('finImpGo');
+  const errEl = document.getElementById('finImpErr');
+  btn.disabled = true;
+  errEl.textContent = '';
+  try{
+    const fresh = imp.items.filter(i => !i.dup);
+
+    // 1. Nieuwe rekeningen aanmaken
+    const newIds = {};
+    for (const i of fresh){
+      if (!i.accId.startsWith('__new:')) continue;
+      const num = i.accId.slice(6);
+      if (!newIds[num]){
+        const bank = guessBank(num);
+        const acc = { id: FIN_ACCOUNTS.doc().id, naam: `${FIN_BANKS[bank] === 'Anders' ? 'Rekening' : FIN_BANKS[bank]} …${num.slice(-4)}`, bank, type: 'betaal', iban: num };
+        await saveAccount(acc);
+        finAccounts.push(acc);
+        newIds[num] = acc.id;
+      }
+      i.accId = newIds[num];
+    }
+
+    // 2. Kolomkoppeling onthouden bij de rekening
+    if (imp.format === 'csv' && imp.map){
+      const acc = accById(document.getElementById('finImpAcc').value);
+      if (acc){ acc.csvMap = imp.map; await saveAccount(acc); }
+    }
+
+    // 3. Groeperen per rekening per maand en versleuteld wegschrijven
+    const groups = {};
+    for (const i of fresh){
+      const k = `${i.accId}_${i.tx.date.slice(0, 7)}`;
+      (groups[k] = groups[k] || { accId: i.accId, month: i.tx.date.slice(0, 7), txs: [] }).txs.push({ ...i.tx, importedAt: Date.now() });
+    }
+    const keys = Object.keys(groups);
+    let batch = db.batch(), inBatch = 0, done = 0;
+    for (const k of keys){
+      const g = groups[k];
+      const existing = finTx[g.accId] ? [...finTx[g.accId].values()].filter(t => t.date.startsWith(g.month)) : [];
+      const ids = new Set(g.txs.map(t => t.id));
+      const monthTxs = existing.filter(t => !ids.has(t.id)).concat(g.txs);
+      const { iv, ct } = await encryptObj({ txs: monthTxs });
+      batch.set(FIN_TX.doc(k), { accountId: g.accId, month: g.month, iv, ct, updatedAt: Date.now() });
+      if (++inBatch === 400){ await batch.commit(); batch = db.batch(); inBatch = 0; }
+      done++;
+      errEl.textContent = `Opslaan... ${done}/${keys.length} maanden`;
+    }
+    if (inBatch) await batch.commit();
+    // Pas na succesvol opslaan in het geheugen bijwerken
+    for (const g of Object.values(groups)){
+      const m = finTx[g.accId] || (finTx[g.accId] = new Map());
+      for (const t of g.txs) m.set(t.id, t);
+    }
+    errEl.textContent = '';
+    document.getElementById('finImpOverlay').style.display = 'none';
+    finAccounts.sort((a, b) => a.naam.localeCompare(b.naam));
+    renderFin();
+    setStatus(`${fresh.length} transacties geïmporteerd.`);
+  }catch(e){
+    console.error(e);
+    errEl.textContent = 'Importeren mislukt: ' + (e.message || e) + ' Je kunt het bestand opnieuw inlezen; wat al is opgeslagen wordt dan overgeslagen.';
+    btn.disabled = false;
+  }
 });
 </script>
 </body>
