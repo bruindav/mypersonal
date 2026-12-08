@@ -1,4 +1,4 @@
-<!-- fix-19 -->
+<!-- fix-20 -->
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -283,6 +283,12 @@
     .finTable.cards tr.grpRow{ display:block; padding:0; overflow:hidden; border-color:var(--brass); }
     .finTable.cards tr.grpRow td{ padding:10px 12px; }
   }
+
+  /* ---- Help / privacy / disclaimer (fix-20) ---- */
+  .legalLinks{ text-align:center; font-size:0.8rem; color:var(--text-muted); margin:18px 0 0; }
+  .legalLinks a{ color:var(--text-muted); text-decoration:none; }
+  .legalLinks a:hover{ color:var(--brass); }
+  #app > .legalLinks{ margin:40px 0 10px; }
 
   /* ---- Hoofdwachtwoord wijzigen (fix-4) ---- */
   #passOverlay{
@@ -610,6 +616,7 @@
     <button class="btn-primary" id="emailLoginBtn">Inloggen</button>
 
     <div id="loginError"></div>
+    <p class="legalLinks"><a href="help.html" target="_blank" rel="noopener">Help</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="disclaimer.html" target="_blank" rel="noopener">Disclaimer</a></p>
   </div>
 </div>
 
@@ -621,6 +628,7 @@
     <input type="password" id="passInput" placeholder="Hoofdwachtwoord" autocomplete="off">
     <button class="btn-primary" id="unlockBtn">Ontgrendelen</button>
     <div id="lockError"></div>
+    <p class="legalLinks"><a href="help.html" target="_blank" rel="noopener">Help</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="disclaimer.html" target="_blank" rel="noopener">Disclaimer</a></p>
     <div class="lockFoot">
       Dit wachtwoord versleutelt alles lokaal in je browser voordat het wordt opgeslagen. Vergeet je het, dan is er geen manier om de gegevens terug te halen.
     </div>
@@ -724,6 +732,7 @@
   </div>
 
   <div id="statusLine"></div>
+  <p class="legalLinks"><a href="help.html" target="_blank" rel="noopener">Help</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="disclaimer.html" target="_blank" rel="noopener">Disclaimer</a></p>
 </div>
 
 <!-- ============ BULK IMPORT MODAL ============ -->

@@ -1,0 +1,125 @@
+<!-- fix-20 -->
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Help – Mijn Zaken</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#12161d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#12161d; --panel:#1b212b; --line:#2c3441; --text:#e8e4da; --muted:#9aa3b0; --brass:#c9a46a; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--text); font-family:'IBM Plex Sans',system-ui,sans-serif; line-height:1.6; }
+  .wrap{ max-width:760px; margin:0 auto; padding:28px 18px 70px; }
+  header{ display:flex; align-items:center; gap:14px; margin-bottom:8px; }
+  header img{ width:48px; height:48px; border-radius:12px; }
+  h1{ font-family:'Source Serif 4',serif; font-weight:600; font-size:1.9rem; margin:0; }
+  h2{ font-family:'Source Serif 4',serif; font-weight:600; font-size:1.25rem; margin:34px 0 8px; color:var(--brass); }
+  h3{ font-size:1rem; margin:20px 0 4px; }
+  p, li{ color:var(--text); }
+  .lead{ color:var(--muted); margin:6px 0 18px; }
+  nav.pages{ display:flex; gap:6px; flex-wrap:wrap; margin:18px 0 10px; }
+  nav.pages a{ color:var(--muted); text-decoration:none; border:1px solid var(--line); border-radius:20px; padding:5px 14px; font-size:0.9rem; }
+  nav.pages a.active, nav.pages a:hover{ color:var(--text); border-color:var(--brass); }
+  a{ color:var(--brass); }
+  .box{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 18px; margin:14px 0; }
+  .box.warn{ border-color:var(--brass); }
+  ol li, ul li{ margin-bottom:6px; }
+  code{ background:var(--panel); padding:1px 6px; border-radius:4px; }
+  footer{ margin-top:46px; color:var(--muted); font-size:0.85rem; border-top:1px solid var(--line); padding-top:14px; }
+  table{ border-collapse:collapse; width:100%; font-size:0.92rem; }
+  td, th{ text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th{ color:var(--muted); font-weight:500; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="icon-192.png" alt=""><h1>Help</h1></header>
+  <nav class="pages">
+    <a href="./" >← Naar de app</a>
+    <a href="help.html" class="active">Help</a>
+    <a href="privacy.html" class="">Privacy</a>
+    <a href="disclaimer.html" class="">Disclaimer</a>
+  </nav>
+  <p class="lead">Hoe je Mijn Zaken gebruikt: van inloggen tot het jaaroverzicht van je financiën.</p>
+
+  <h2>Wat is Mijn Zaken?</h2>
+  <p>Een persoonlijke kluis voor gegevens die iemand anders nodig heeft als jij het zelf niet meer kunt vertellen: adressen, bankzaken en belangrijke notities. Daarnaast kun je je bij- en afschrijvingen van meerdere rekeningen inlezen en per jaar zien wat je vaste en variabele inkomsten en uitgaven zijn.</p>
+  <p>Alles wordt in je eigen browser versleuteld voordat het wordt opgeslagen. Zie <a href="privacy.html">Privacy</a>.</p>
+
+  <h2>Inloggen en ontgrendelen</h2>
+  <ol>
+    <li><b>Inloggen</b> met Google of met e-mail en wachtwoord. Alleen vooraf toegestane accounts komen verder.</li>
+    <li><b>Ontgrendelen</b> met je <b>hoofdwachtwoord</b>. Daarmee worden je gegevens ontsleuteld. De eerste keer kies je het hoofdwachtwoord zelf.</li>
+  </ol>
+  <div class="box warn"><b>Belangrijk:</b> het hoofdwachtwoord wordt nergens opgeslagen en kan niet worden hersteld. Ben je het kwijt, dan zijn je gegevens niet meer te lezen. Bewaar het op een veilige plek, bijvoorbeeld in een wachtwoordmanager of op papier bij je belangrijke documenten.</div>
+  <p><b>Hoofdwachtwoord wijzigen:</b> knop rechtsboven. Vul je huidige wachtwoord in en twee keer het nieuwe (minimaal 10 tekens). Je gegevens blijven gewoon staan.</p>
+  <p><b>Vergrendelen:</b> knop rechtsboven. Doe dit als je klaar bent, zeker op een gedeelde computer.</p>
+
+  <h2>Adressen, Bankzaken en Notities</h2>
+  <ul>
+    <li>Kies een tabblad en voeg met <b>+ Toevoegen</b> een item toe. Met de knoppen bij een item bewerk of verwijder je het.</li>
+    <li>Bij <b>Adressen</b> kun je met <b>Bulk import</b> een hele lijst tegelijk plakken (bijvoorbeeld uit Excel). Controleer de voorvertoning voordat je importeert.</li>
+  </ul>
+
+  <h2>Financiën</h2>
+  <p>Het tabblad Financiën heeft drie onderdelen: <b>Overzicht</b>, <b>Transacties</b> en <b>Rekeningen</b>.</p>
+
+  <h3>1. Bestanden downloaden bij je bank</h3>
+  <table>
+    <tr><th>Bank</th><th>Wat je downloadt</th></tr>
+    <tr><td>ABN AMRO, laatste 18 maanden</td><td>Bij- en afschrijvingen als <b>TXT</b>, <b>Excel</b> of <b>MT940</b>.</td></tr>
+    <tr><td>ABN AMRO, ouder</td><td><b>Rekeningafschriften (PDF)</b>; die gaan tot 20 jaar terug. In de app: Profiel → Rekeningen en betalen → Afschriften en jaaroverzicht.</td></tr>
+    <tr><td>ABN AMRO Creditcard (ICS)</td><td>Het <b>maandoverzicht als PDF</b> via icscards.nl.</td></tr>
+    <tr><td>ING</td><td>Af- en bijschrijvingen als <b>CSV</b>.</td></tr>
+    <tr><td>Anders</td><td>Elk CSV- of Excel-bestand: je wijst eenmalig aan welke kolom de datum, het bedrag enzovoort is.</td></tr>
+  </table>
+
+  <h3>2. Inlezen</h3>
+  <ul>
+    <li>Ga naar <b>Rekeningen → Bestand inlezen</b> en kies één of meer bestanden (bijvoorbeeld alle maandafschriften van een jaar).</li>
+    <li>De rekening wordt herkend aan het IBAN of, bij de creditcard, aan de laatste vier cijfers. Een onbekende rekening kun je laten aanmaken of aan een bestaande koppelen.</li>
+    <li>Je ziet eerst een <b>voorvertoning</b>. Pas na <b>Importeren</b> wordt er iets (versleuteld) opgeslagen.</li>
+    <li>Transacties die er al in staan worden overgeslagen, ook als je dezelfde periode eerder via een ander bestandstype hebt ingelezen.</li>
+    <li>Bij ABN-afschriften (PDF) controleert de app of de ingelezen totalen gelijk zijn aan de totalen op het afschrift.</li>
+  </ul>
+
+  <h3>3. Categoriseren</h3>
+  <ul>
+    <li>De app deelt transacties <b>automatisch</b> in met standaardregels (Albert Heijn → Boodschappen, energieleverancier → Energie &amp; water, enzovoort). Je hoeft daarvoor niets te doen.</li>
+    <li>Wat niet herkend wordt, staat bij <b>Transacties</b> in het blok <b>Nog te categoriseren</b>, per tegenpartij en met het grootste bedrag bovenaan. Kies één keer een categorie; die geldt dan voor alle transacties van die tegenpartij, ook toekomstige.</li>
+    <li>Kies <b>Eigen overboeking</b> voor geld tussen je eigen rekeningen (sparen, gezamenlijke rekening, aflossing creditcard). Dat telt niet mee als inkomsten of uitgaven.</li>
+    <li>Uitgaven in het <b>buitenland</b> (pinnen, tanken, boodschappen, horeca) komen standaard in Vrije tijd &amp; vakantie. Dat kun je aanpassen.</li>
+    <li>Bij <b>Categorieën &amp; regels</b> voeg je categorieën toe, hernoem of verwijder je ze, en beheer je je eigen regels.</li>
+    <li>Een enkele transactie anders indelen? Pas de categorie in de lijst aan en zet het vinkje <i>onthouden</i> uit.</li>
+  </ul>
+
+  <h3>4. Vast of variabel</h3>
+  <p>De categorie bepaalt de standaard (bijvoorbeeld Wonen en Verzekeringen vast, Boodschappen variabel). Betalingen die elke maand met ongeveer hetzelfde bedrag terugkomen, worden automatisch als vast gezien. Met de knop <b>Vast/Var.</b> bij een transactie zet je het om voor die tegenpartij.</p>
+
+  <h3>5. Overzicht</h3>
+  <ul>
+    <li>Kies een jaar en eventueel één rekening.</li>
+    <li>Je ziet inkomsten en uitgaven (vast en variabel), het resultaat, de vaste lasten per maand, een grafiek per maand, alle categorieën en een lijst met vaste lasten.</li>
+    <li>Als je van het vorige jaar dezelfde maanden volledig hebt ingelezen, zie je ook het verschil met vorig jaar.</li>
+    <li>Tik op een categorie om de transacties ervan te zien.</li>
+    <li><b>Exporteer naar Excel</b> maakt een bestand met alle cijfers van dat jaar. Let op: dat bestand is <b>niet versleuteld</b>.</li>
+  </ul>
+
+  <h3>6. Transacties</h3>
+  <p>Filter op rekening, jaar, maand, categorie of zoekterm. Met <b>Sorteren</b> zet je de lijst op datum, bedrag of naam, of groepeer je per tegenpartij (tik op een groep om hem open te klappen).</p>
+
+  <h2>Op je telefoon zetten</h2>
+  <p>Open de app in je browser en kies in het menu <b>Toevoegen aan startscherm</b> (Android) of <b>Deel → Zet op beginscherm</b> (iPhone). De app krijgt dan het kluis-icoon.</p>
+
+  <h2>Vragen</h2>
+  <p><b>Een bestand wordt niet herkend of iets wordt verkeerd ingelezen?</b> Neem contact op met de beheerder en stuur, als het kan, één voorbeeldregel mee (met namen en bedragen veranderd).</p>
+  <p><b>Ik zie andere bedragen dan in mijn bank-app.</b> Controleer of overboekingen tussen je eigen rekeningen als <i>eigen overboeking</i> staan, en of alle rekeningen en maanden zijn ingelezen.</p>
+  <footer>Mijn Zaken is een persoonlijke app van DigiDave. Bijgewerkt: december 2026. · <a href="https://bruindav.github.io/DigidaveStore/">Meer apps van DigiDave</a></footer>
+</div>
+</body>
+</html>

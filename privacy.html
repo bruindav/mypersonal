@@ -1,0 +1,104 @@
+<!-- fix-20 -->
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy – Mijn Zaken</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#12161d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#12161d; --panel:#1b212b; --line:#2c3441; --text:#e8e4da; --muted:#9aa3b0; --brass:#c9a46a; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--text); font-family:'IBM Plex Sans',system-ui,sans-serif; line-height:1.6; }
+  .wrap{ max-width:760px; margin:0 auto; padding:28px 18px 70px; }
+  header{ display:flex; align-items:center; gap:14px; margin-bottom:8px; }
+  header img{ width:48px; height:48px; border-radius:12px; }
+  h1{ font-family:'Source Serif 4',serif; font-weight:600; font-size:1.9rem; margin:0; }
+  h2{ font-family:'Source Serif 4',serif; font-weight:600; font-size:1.25rem; margin:34px 0 8px; color:var(--brass); }
+  h3{ font-size:1rem; margin:20px 0 4px; }
+  p, li{ color:var(--text); }
+  .lead{ color:var(--muted); margin:6px 0 18px; }
+  nav.pages{ display:flex; gap:6px; flex-wrap:wrap; margin:18px 0 10px; }
+  nav.pages a{ color:var(--muted); text-decoration:none; border:1px solid var(--line); border-radius:20px; padding:5px 14px; font-size:0.9rem; }
+  nav.pages a.active, nav.pages a:hover{ color:var(--text); border-color:var(--brass); }
+  a{ color:var(--brass); }
+  .box{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 18px; margin:14px 0; }
+  .box.warn{ border-color:var(--brass); }
+  ol li, ul li{ margin-bottom:6px; }
+  code{ background:var(--panel); padding:1px 6px; border-radius:4px; }
+  footer{ margin-top:46px; color:var(--muted); font-size:0.85rem; border-top:1px solid var(--line); padding-top:14px; }
+  table{ border-collapse:collapse; width:100%; font-size:0.92rem; }
+  td, th{ text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th{ color:var(--muted); font-weight:500; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="icon-192.png" alt=""><h1>Privacy</h1></header>
+  <nav class="pages">
+    <a href="./" >← Naar de app</a>
+    <a href="help.html" class="">Help</a>
+    <a href="privacy.html" class="active">Privacy</a>
+    <a href="disclaimer.html" class="">Disclaimer</a>
+  </nav>
+  <p class="lead">Welke gegevens Mijn Zaken gebruikt, waar ze staan en hoe ze beschermd zijn.</p>
+
+  <h2>Kort gezegd</h2>
+  <div class="box">
+    <ul>
+      <li>Alles wat je invoert of inleest wordt <b>in je eigen browser versleuteld</b> voordat het wordt opgeslagen.</li>
+      <li>Alleen wie het <b>hoofdwachtwoord</b> kent, kan de gegevens lezen. Ook de beheerder van de app en de opslagdienst kunnen dat niet.</li>
+      <li>Bankbestanden worden <b>alleen in je browser</b> gelezen en nooit als bestand geüpload.</li>
+      <li>Er worden geen gegevens verkocht of gedeeld, en er zijn geen advertenties, trackers of analysediensten.</li>
+    </ul>
+  </div>
+
+  <h2>Wie is verantwoordelijk?</h2>
+  <p>Mijn Zaken is een persoonlijke app van DigiDave (Dave de Bruin) voor eigen gebruik en voor een klein aantal vertrouwde personen. Alleen vooraf toegestane accounts kunnen inloggen.</p>
+
+  <h2>Welke gegevens?</h2>
+  <table>
+    <tr><th>Gegevens</th><th>Waarvoor</th><th>Hoe opgeslagen</th></tr>
+    <tr><td>E-mailadres en (bij Google) naam van je account</td><td>Inloggen en controleren of je toegang hebt</td><td>Bij Google Firebase Authentication</td></tr>
+    <tr><td>Adressen, bankzaken, notities</td><td>De kluis</td><td>Versleuteld in Google Cloud Firestore</td></tr>
+    <tr><td>Rekeningen, transacties, categorieën en regels</td><td>Het financiële overzicht</td><td>Versleuteld in Google Cloud Firestore</td></tr>
+    <tr><td>Je hoofdwachtwoord</td><td>Ontsleutelen</td><td><b>Nergens</b>: het blijft in je browser en wordt niet verstuurd</td></tr>
+  </table>
+
+  <h2>Hoe is het beveiligd?</h2>
+  <ul>
+    <li>Versleuteling met <b>AES-GCM (256 bits)</b> via de Web Crypto API van je browser.</li>
+    <li>De sleutel wordt afgeleid uit je hoofdwachtwoord met <b>PBKDF2</b> (SHA-256, 150.000 rondes) en een willekeurige salt.</li>
+    <li>De database staat alleen lezen en schrijven toe aan ingelogde, toegestane accounts.</li>
+    <li>Niet versleuteld zijn alleen technische gegevens die nodig zijn om de opslag te ordenen: het soort item (adres, bankzaak of notitie), per rekening de maanden waarin transacties staan, en tijdstempels van opslaan. Namen, bedragen, omschrijvingen en IBAN's zijn altijd versleuteld.</li>
+  </ul>
+
+  <h2>Diensten van derden</h2>
+  <table>
+    <tr><th>Dienst</th><th>Waarvoor</th><th>Wat zij kunnen zien</th></tr>
+    <tr><td>GitHub Pages</td><td>Het tonen van de app</td><td>Technische gegevens zoals je IP-adres</td></tr>
+    <tr><td>Google Firebase</td><td>Inloggen en versleutelde opslag</td><td>Je account-gegevens en de versleutelde gegevens (niet leesbaar)</td></tr>
+    <tr><td>Google Fonts</td><td>Lettertypen</td><td>Technische gegevens zoals je IP-adres</td></tr>
+    <tr><td>jsDelivr</td><td>Lezer voor Excel- en PDF-bestanden, alleen geladen als je zo'n bestand kiest</td><td>Technische gegevens zoals je IP-adres; niet je bestand</td></tr>
+  </table>
+  <p>Google en GitHub kunnen gegevens ook buiten de Europese Unie verwerken, onder hun eigen voorwaarden.</p>
+
+  <h2>Cookies en opslag in je browser</h2>
+  <p>De app gebruikt geen trackingcookies. Firebase bewaart in je browser dat je bent ingelogd, zodat je niet steeds opnieuw hoeft in te loggen. Je hoofdwachtwoord en de ontsleutelde gegevens worden niet in je browser bewaard; na vergrendelen of sluiten zijn ze weg.</p>
+
+  <h2>Export</h2>
+  <p>Met <b>Exporteer naar Excel</b> maak je zelf een bestand op je apparaat. Dat bestand is <b>niet versleuteld</b>. Bewaar of deel het dus zorgvuldig.</p>
+
+  <h2>Bewaren en verwijderen</h2>
+  <p>Gegevens blijven staan tot je ze verwijdert. Items, rekeningen (inclusief transacties), categorieën en regels kun je in de app zelf verwijderen. Wil je dat je account of al je gegevens volledig worden verwijderd, neem dan contact op met de beheerder.</p>
+
+  <h2>Contact</h2>
+  <p>Vragen over privacy of verwijderen van gegevens: neem contact op met de beheerder van de app (Dave de Bruin).</p>
+  <footer>Mijn Zaken is een persoonlijke app van DigiDave. Bijgewerkt: december 2026. · <a href="https://bruindav.github.io/DigidaveStore/">Meer apps van DigiDave</a></footer>
+</div>
+</body>
+</html>
